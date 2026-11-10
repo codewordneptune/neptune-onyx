@@ -247,6 +247,9 @@ export function Receive() {
   // is never red. Meanwhile Copy and Share wait, and the code keeps its place.
   const [amountError, setAmountError] = useState<string | null>(null);
   const [amountLeft, setAmountLeft] = useState(false);
+  const amountField = useRef<HTMLInputElement>(null);
+  const labelField = useRef<HTMLInputElement>(null);
+  const noteField = useRef<HTMLInputElement>(null);
   // With the balance shown in another currency, the amount asked for is
   // too, as on Send: an estimate on this screen only. The link and the code
   // carry NPT alone.
@@ -407,13 +410,23 @@ export function Receive() {
       // Cancelled by the user; nothing to report.
     }
   };
+  // Pressed with a field in error, Copy and Share go to that field and its
+  // message rather than stay disabled without a reason.
+  const requestStops = () => {
+    if (!requestInvalid) return false;
+    setAmountLeft(true);
+    (amountError ? amountField : labelError ? labelField : noteField).current?.focus();
+    return true;
+  };
   const copyRequest = () => {
+    if (requestStops()) return;
     giveOut(kind, index);
     void copyLink(paymentLink, 'Payment request copied', copyFailed);
   };
   // Shown only where the system share sheet exists, as on the Address tab:
   // elsewhere it would only copy, which Copy already does.
   const shareRequest = async () => {
+    if (requestStops()) return;
     giveOut(kind, index);
     try {
       await navigator.share({ text: paymentLink });
@@ -695,6 +708,7 @@ export function Receive() {
   const requestFields = (
     <>
       <TextInput
+        ref={amountField}
         label="Amount (NPT, optional)"
         inputMode="decimal"
         value={requestAmount}
@@ -710,6 +724,7 @@ export function Receive() {
       {/* All three shown from the start: a request is written before it is
           shared, so they read as what a request can hold, not a hidden extra. */}
       <TextInput
+        ref={labelField}
         label="Your name (optional)"
         description="Shown to the sender as an unverified name."
         autoComplete="name"
@@ -719,6 +734,7 @@ export function Receive() {
         maxLength={255}
       />
       <TextInput
+        ref={noteField}
         label="Note for the sender (optional)"
         description="Shown to the sender only; it does not reach you."
         value={requestNote}
@@ -737,11 +753,11 @@ export function Receive() {
   );
   const requestActions = (
     <Group className="vault-receive-actions">
-      <Button className={requestCopied ? 'vault-copied' : undefined} leftSection={requestCopied ? <IconCheck size={16} /> : <IconCopy size={16} />} onClick={copyRequest} disabled={requestInvalid} aria-label={requestCopied ? 'Request copied' : 'Copy request'} aria-describedby={cautionId}>
+      <Button className={requestCopied ? 'vault-copied' : undefined} leftSection={requestCopied ? <IconCheck size={16} /> : <IconCopy size={16} />} onClick={copyRequest} aria-label={requestCopied ? 'Request copied' : 'Copy request'} aria-describedby={cautionId}>
         {requestCopied ? 'Copied' : 'Copy'}
       </Button>
       {canShare && (
-        <Button variant="light" leftSection={<IconShare size={16} />} onClick={() => void shareRequest()} disabled={requestInvalid} aria-describedby={cautionId}>
+        <Button variant="light" leftSection={<IconShare size={16} />} onClick={() => void shareRequest()} aria-describedby={cautionId}>
           Share
         </Button>
       )}

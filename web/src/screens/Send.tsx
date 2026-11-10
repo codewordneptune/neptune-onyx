@@ -728,6 +728,10 @@ export function Send() {
   const [approvedHere, setApprovedHere] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  // The checkbox that agrees to an unusual fee, and what Send says there while it is not ticked.
+  const feeBox = useRef<HTMLInputElement>(null);
+  const [feeAgreeError, setFeeAgreeError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
@@ -742,6 +746,7 @@ export function Send() {
     setPassword('');
     setPasswordError(null);
     setPasskeyError(null);
+    setFeeAgreeError(null);
     setChangeWhy(false);
     // Consent to publish the coins is given on the review it was asked on.
     setAskLustration(false);
@@ -749,6 +754,13 @@ export function Send() {
   const needsApproval = confirmEach && !approvedHere;
   // An unusually high or low fee goes out only once agreed to, however the send is started.
   const feeNeedsAgreement = Boolean(reviewed && (reviewed.feeHigh || reviewed.feeLow) && !feeAgreed);
+  // Pressed before that, Send says so at the checkbox rather than stay disabled without a reason.
+  const feeNotAgreed = () => {
+    if (!feeNeedsAgreement) return false;
+    setFeeAgreeError('Tick this box to send with this fee');
+    feeBox.current?.focus();
+    return true;
+  };
   const send = async (acceptLustration: boolean) => {
     if (!account || starting || running || !reviewed || feeNeedsAgreement) return;
     const sending = reviewed;
@@ -808,7 +820,12 @@ export function Send() {
 
   // The password, checked before anything starts; a wrong one is said at the field.
   const confirmWithPassword = async () => {
-    if (!account || !password || feeNeedsAgreement) return;
+    if (!account || feeNotAgreed()) return;
+    if (!password) {
+      setPasswordError('Enter your password to send');
+      passwordField.current?.focus();
+      return;
+    }
     setChecking(true);
     setPasswordError(null);
     let ok = false;
@@ -827,7 +844,7 @@ export function Send() {
   };
   // The passkey, likewise. Closing its sheet is a choice, not an error: the password is there instead.
   const confirmWithPasskey = async () => {
-    if (!account || feeNeedsAgreement) return;
+    if (!account || feeNotAgreed()) return;
     setPasskeyBusy(true);
     setPasskeyError(null);
     let ok = false;
@@ -1251,7 +1268,8 @@ export function Send() {
     const reviewName = payees[0].name;
     // Agreeing to the fee comes before the password, so it takes the focus instead.
     const agreeFirst = reviewed.feeHigh || reviewed.feeLow;
-    const sendDisabled = running || passkeyBusy || feeNeedsAgreement || (needsApproval && !password);
+    // Only while a send is under way: pressed with something missing, Send says what.
+    const sendDisabled = running || passkeyBusy;
     // The coins the core will pick (largest first, then oldest), so the
     // review can show what stays spendable while the send is pending.
     const nowMs = Date.now();
@@ -1467,17 +1485,27 @@ export function Send() {
           )}
           {reviewed.feeHigh && (
             <Checkbox
+              ref={feeBox}
               data-autofocus={!phone ? true : undefined}
               checked={feeAgreed}
-              onChange={(e) => setFeeAgreed(e.currentTarget.checked)}
+              onChange={(e) => {
+                setFeeAgreed(e.currentTarget.checked);
+                setFeeAgreeError(null);
+              }}
+              error={feeAgreeError && <span role="alert">{feeAgreeError}</span>}
               label={<Spoken text={`The fee is ${showNau(reviewed.feeNau)} NPT, which is unusually high. Pay it anyway.`} />}
             />
           )}
           {reviewed.feeLow && (
             <Checkbox
+              ref={feeBox}
               data-autofocus={!phone ? true : undefined}
               checked={feeAgreed}
-              onChange={(e) => setFeeAgreed(e.currentTarget.checked)}
+              onChange={(e) => {
+                setFeeAgreed(e.currentTarget.checked);
+                setFeeAgreeError(null);
+              }}
+              error={feeAgreeError && <span role="alert">{feeAgreeError}</span>}
               label={<Spoken text={`The fee is ${showNau(reviewed.feeNau)} NPT. Nodes usually do not finish proving sends that pay less than about ${LOW_FEE} NPT, so this one may never confirm. Send it anyway.`} />}
             />
           )}
@@ -1486,7 +1514,7 @@ export function Send() {
             <Stack gap="sm">
               {hasPasskey && (
                 <>
-                  <Button leftSection={<IconFingerprint size={16} />} loading={passkeyBusy || (starting && !checking)} disabled={running || checking || feeNeedsAgreement} onClick={() => void confirmWithPasskey()}>
+                  <Button leftSection={<IconFingerprint size={16} />} loading={passkeyBusy || (starting && !checking)} disabled={running || checking} onClick={() => void confirmWithPasskey()}>
                     Send with passkey
                   </Button>
                   {passkeyError && <ErrorLine>{passkeyError}</ErrorLine>}
@@ -1495,6 +1523,7 @@ export function Send() {
               )}
               {/* Where typing is how the send goes on (a wide screen, no passkey), the field has the focus. */}
               <PasswordField
+                ref={passwordField}
                 label="Password"
                 data-autofocus={!phone && !hasPasskey && !agreeFirst ? true : undefined}
                 value={password}
@@ -1502,7 +1531,7 @@ export function Send() {
                   setPassword(e.currentTarget.value);
                   setPasswordError(null);
                 }}
-                // Enter does what the Send button does, and only when it could be pressed.
+                // Enter does what the Send button does, while it can be pressed.
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -1519,7 +1548,10 @@ export function Send() {
           <Button
             fullWidth
             variant={needsApproval && hasPasskey ? 'light' : 'filled'}
-            onClick={() => void (needsApproval ? confirmWithPassword() : send(askLustration))}
+            onClick={() => {
+              if (needsApproval) void confirmWithPassword();
+              else if (!feeNotAgreed()) void send(askLustration);
+            }}
             loading={checking || (starting && !passkeyBusy)}
             disabled={sendDisabled}
           >

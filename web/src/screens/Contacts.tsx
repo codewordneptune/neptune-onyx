@@ -283,8 +283,15 @@ export function ContactForm({
     return ok;
   };
 
+  const nameField = useRef<HTMLInputElement>(null);
+  const addressField = useRef<HTMLInputElement>(null);
   const save = async () => {
-    if (!fixedAddress && !(await checkAddress())) return;
+    // Pressed early, Save says what is missing rather than stay disabled without a reason.
+    const unnamed = !name.trim();
+    if (unnamed) setNameError('Enter a name');
+    const addressOk = Boolean(fixedAddress) || (await checkAddress());
+    if (unnamed) return void nameField.current?.focus();
+    if (!addressOk) return void addressField.current?.focus();
     setBusy(true);
     setError(null);
     try {
@@ -310,6 +317,7 @@ export function ContactForm({
       >
         <Stack>
           <TextInput
+            ref={nameField}
             label="Name"
             value={name}
             error={nameError}
@@ -326,6 +334,7 @@ export function ContactForm({
             </Text>
           ) : (
             <TextInput
+              ref={addressField}
               label="Address"
               classNames={{ input: 'vault-address-input' }}
               autoCapitalize="none"
@@ -355,7 +364,7 @@ export function ContactForm({
             <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={busy} disabled={!name.trim() || !address.trim() || addressError !== null}>
+            <Button type="submit" loading={busy}>
               Save
             </Button>
           </Group>
@@ -388,15 +397,22 @@ function RenameForm({ initial, onSave, onCancel }: { initial: string; onSave: (n
   const [name, setName] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (!name.trim()) {
+          setNameError('Enter a name');
+          nameField.current?.focus();
+          return;
+        }
         onSave(name).catch((err: Error) => (/already have a contact called/.test(err.message) ? setNameError(err.message) : setError(err.message)));
       }}
     >
       <Stack>
         <TextInput
+          ref={nameField}
           label="Name"
           value={name}
           error={nameError}
@@ -411,9 +427,7 @@ function RenameForm({ initial, onSave, onCancel }: { initial: string; onSave: (n
           <Button variant="default" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!name.trim()}>
-            Save
-          </Button>
+          <Button type="submit">Save</Button>
         </Group>
         {error && <ErrorLine>{error}</ErrorLine>}
       </Stack>
