@@ -1132,25 +1132,34 @@ button.vault-network:focus-visible {
   height: 56px;
   font-size: 22px;
 }
+.vault-avatar[data-hue] {
+  background: var(--v-avatar-bg);
+}
 .vault-avatar[data-hue='0'] {
-  background: var(--v-hue-0-bg);
+  --v-avatar-bg: var(--v-hue-0-bg);
   color: var(--v-hue-0-fg);
 }
 .vault-avatar[data-hue='1'] {
-  background: var(--v-hue-1-bg);
+  --v-avatar-bg: var(--v-hue-1-bg);
   color: var(--v-hue-1-fg);
 }
 .vault-avatar[data-hue='2'] {
-  background: var(--v-hue-2-bg);
+  --v-avatar-bg: var(--v-hue-2-bg);
   color: var(--v-hue-2-fg);
 }
 .vault-avatar[data-hue='3'] {
-  background: var(--v-hue-3-bg);
+  --v-avatar-bg: var(--v-hue-3-bg);
   color: var(--v-hue-3-fg);
 }
 .vault-avatar[data-hue='4'] {
-  background: var(--v-hue-4-bg);
+  --v-avatar-bg: var(--v-hue-4-bg);
   color: var(--v-hue-4-fg);
+}
+/* A badge sits in a round bite out of the circle's corner (its 20 px and a
+   2 px gap), so what shows around it is whatever the row stands on: a card,
+   the page, a pressed row's tint. */
+.vault-avatar.badged {
+  background: radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), transparent 12px, var(--v-avatar-bg) 12.5px);
 }
 .vault-avatar-badge {
   position: absolute;
@@ -1161,9 +1170,7 @@ button.vault-network:focus-visible {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--v-surface);
   color: var(--v-text-2);
-  box-shadow: 0 0 0 2px var(--v-surface);
 }
 
 /* Visually hidden, still read by screen readers, and never copied with
@@ -4203,6 +4210,10 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
 }
 .vault-sent .vault-row-icon {
   position: relative;
+}
+/* The sent screen's tick is larger and keeps a ring of its own. */
+.vault-sent .vault-avatar.badged {
+  background: var(--v-avatar-bg);
 }
 .vault-sent .vault-avatar-badge {
   right: -4px;

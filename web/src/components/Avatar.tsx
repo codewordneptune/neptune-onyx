@@ -28,7 +28,7 @@ export function initialOf(name: string): string {
 /** A contact's circle; `badge` is a small mark at its corner, such as the direction of a payment. */
 export function Avatar({ name, address, badge, big = false }: { name: string; address: string; badge?: ReactNode; big?: boolean }) {
   return (
-    <span className={big ? 'vault-avatar big' : 'vault-avatar'} data-hue={hueOf(address)} aria-hidden>
+    <span className={`vault-avatar${big ? ' big' : ''}${badge ? ' badged' : ''}`} data-hue={hueOf(address)} aria-hidden>
       {initialOf(name)}
       {badge && <span className="vault-avatar-badge">{badge}</span>}
     </span>
