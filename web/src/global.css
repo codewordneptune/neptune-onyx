@@ -713,13 +713,14 @@ button.vault-network:focus-visible {
    height, edge and text as the others, its text inset a third of its height
    as the library's fields have it. */
 .vault-choice-field {
+  --v-choice-h: 42px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 42px;
-  padding: 0 calc(42px / 3);
+  min-height: var(--v-choice-h);
+  padding: 0 calc(var(--v-choice-h) / 3);
   border: 1px solid var(--v-field-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--v-field);
@@ -728,6 +729,12 @@ button.vault-network:focus-visible {
   font-size: var(--mantine-font-size-md);
   text-align: left;
   cursor: pointer;
+}
+/* 48 px on a touch screen, as the fields there are. */
+@media (pointer: coarse) {
+  .vault-choice-field {
+    --v-choice-h: 48px;
+  }
 }
 .vault-choice-field svg {
   flex: none;
