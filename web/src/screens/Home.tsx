@@ -2,14 +2,14 @@
 
 import { ActionIcon, Button, Group, Menu, Paper, Select, Stack, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
-import { IconAlertCircle, IconArrowDownLeft, IconArrowUpRight, IconArrowsExchange, IconCheck, IconChevronRight, IconCircleCheck, IconCircleDot, IconClockPause, IconCopy, IconExternalLink, IconEye, IconEyeOff, IconHourglass, IconInfoCircle, IconRefresh, IconSearch, IconDownload, IconTable, IconWifiOff, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowDownLeft, IconArrowUpRight, IconArrowsExchange, IconCheck, IconChevronRight, IconCircle, IconCircleCheck, IconCircleDot, IconClockPause, IconCopy, IconExternalLink, IconEye, IconEyeOff, IconHourglass, IconInfoCircle, IconRefresh, IconSearch, IconDownload, IconTable, IconWifiOff, IconX } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
-import { formatNau, NAU_PER_COIN, showBlock, showNau, UNANSWERED_TITLE, useApp } from '../app/AppContext';
+import { formatNau, NAU_PER_COIN, showBlock, showNau, useApp } from '../app/AppContext';
 import { coinAddressKey, addressKey, readLabels, type AddressLabels } from '../app/addressLabels';
-import { EXPIRED_NOTE, mayStillGo, MEMPOOL_KEEPS_MS, removable, SEND_LIFETIME_MS, SEND_NOTE_MAX } from '../app/send';
+import { EXPIRED_NOTE, handOver, mayStillGo, MEMPOOL_KEEPS_MS, removable, SEND_LIFETIME_MS, SEND_NOTE_MAX, type HandOver } from '../app/send';
 import { readReceivedNotes, receivedCoinOf, writeReceivedNote, type ReceivedNotes } from '../app/receivedNotes';
 import { readSentNotes, sentCoinOf, sentNoteOf, writeSentNote, type SentNotes } from '../app/sentNotes';
 import { usePendingSends } from '../app/pending';
@@ -27,7 +27,8 @@ import { csvDate, historyCsv, type CsvRow } from '../util/historyCsv';
 import { InstallNudge } from '../components/InstallNudge';
 import { StorageNotice } from '../components/StorageNotice';
 import { Caution, Done, ErrorLine, headingNear, Info } from '../components/Notice';
-import { COINS_SAFE, MAY_HAVE_GONE_OUT, notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING, WAITING_FOR_BLOCK } from '../app/words';
+import { ABSENT_NEXT, COINS_SAFE, notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING, UNANSWERED_NEXT, WAITING_FOR_BLOCK } from '../app/words';
+import { UnansweredSend } from '../components/UnansweredSend';
 import { PHONE, useLayout } from '../app/layout';
 import { DESKTOP, MOBILE, NATIVE } from '../app/platform';
 import { PULL_READY_PX, usePullToSync } from '../app/pullToSync';
@@ -48,7 +49,7 @@ const LISTINGS: [Listing, string][] = [
 ];
 
 export function Home() {
-  const { balance, sync, history, utxos, syncNow, lastSyncedAt, online, services, refresh, account, dismissSendJob, loaded, sendFailure: failure, dismissSendFailure, lastSend, dismissLastSend, screenAwake, sendJob } = useApp();
+  const { balance, sync, history, utxos, syncNow, lastSyncedAt, online, services, refresh, account, dismissSendJob, loaded, sendFailure: failure, dismissSendFailure, lastSend, dismissLastSend, unanswered, screenAwake, sendJob } = useApp();
   const phone = useLayout(PHONE);
   // A send that failed while the person was elsewhere is easy to miss as a
   // toast; it stays here until dismissed, and survives a reload.
@@ -902,12 +903,21 @@ export function Home() {
           // One sentence each, in the same words as on Send, and in one
           // element: a notice stacks what it holds as lines, and the name,
           // an element of its own, would break it there. When it was sent is in History.
+          // One that got no answer says what is known of it: once the node has
+          // been asked and does not have it, that, and giving up as the way on.
+          const row = history.find((h) => h.kind === 'sent' && h.txid === lastSend.txid);
+          const absent = row !== undefined && row.status === 'pending' && handOver(row, unanswered) === 'absent';
           return lastSend.state === 'unconfirmed' ? (
-            <Caution title={UNANSWERED_TITLE} onClose={dismiss} closeLabel="Dismiss">
-              <span>
-                Your <Spoken text={amount(BigInt(lastSend.amountNau))} /> NPT to {who} {MAY_HAVE_GONE_OUT}
-              </span>
-            </Caution>
+            <UnansweredSend
+              what={
+                <>
+                  <Spoken text={amount(BigInt(lastSend.amountNau))} /> NPT to {who}
+                </>
+              }
+              checkedAt={absent ? (row.mempoolCheckedAt ?? null) : null}
+              onClose={dismiss}
+              onGiveUp={row ? () => setGivingUp(row) : undefined}
+            />
           ) : (
             <Info title={SENT_WAITING} onClose={dismiss} closeLabel="Dismiss">
               <span>
@@ -1178,7 +1188,13 @@ export function Home() {
                 <Amount nau={headNauOf(detail)} hidden={hidden} />
               </div>
               {detail.record.kind === 'sent' && detail.record.status === 'pending' ? (
-                <SendSteps sentAt={detail.record.timestampMs} stuck={isStuck(detail.record)} again={Boolean(detail.record.rolledBack)} />
+                <SendSteps
+                  sentAt={detail.record.timestampMs}
+                  stuck={isStuck(detail.record)}
+                  again={Boolean(detail.record.rolledBack)}
+                  handed={handOver(detail.record, unanswered)}
+                  checkedAt={detail.record.mempoolCheckedAt ?? null}
+                />
               ) : (
                 (() => {
                   const state = stateOf(detail.record);
@@ -1354,7 +1370,7 @@ export function Home() {
                   ? 'The node still has this send, so it may still go through. Giving up makes its coins spendable here, but if it confirms anyway, it shows up as Sent.'
                   : nodeHolds(givingUpNow) === null
                     ? 'Giving up makes its coins spendable, but it does not call the send back: it stays in History as Given up, and if it confirms anyway, it shows up as Sent.'
-                    : 'The node no longer has this send. Giving up makes its coins spendable, and the send stays in History as Given up until one of its coins is spent.'}{' '}
+                    : `${nodeHolds(givingUpNow) === 'never' ? 'The node does not have this send.' : 'The node no longer has this send.'} Giving up makes its coins spendable, and the send stays in History as Given up until one of its coins is spent.`}{' '}
                 Your next send, to anyone, spends one of its coins, so the two cannot both go through.
               </Text>
               <Text size="sm" c="dimmed">
@@ -1462,10 +1478,13 @@ function ExportHistory({ opened, onClose, account, entries, rowOf }: { opened: b
  * A send on its way, as the steps it takes: proved on this device and
  * handed to the node (the send is kept from then on), then in a block. A
  * send the node no longer keeps stops at the last step, in the caution
- * colour, in the words its row uses.
+ * colour, in the words its row uses. One that got no answer from the node
+ * says that at the second step, and a block is then only a maybe; the line
+ * under the steps says what the node, asked since, had to say.
  */
-function SendSteps({ sentAt, stuck, again }: { sentAt: number; stuck: boolean; again: boolean }) {
+function SendSteps({ sentAt, stuck, again, handed, checkedAt }: { sentAt: number; stuck: boolean; again: boolean; handed: HandOver; checkedAt: number | null }) {
   const time = formatTime(sentAt);
+  const taken = handed === 'taken';
   return (
     <>
       <ol className="vault-steps vault-send-steps">
@@ -1476,26 +1495,47 @@ function SendSteps({ sentAt, stuck, again }: { sentAt: number; stuck: boolean; a
           </span>
           <span className="vault-step-when">{time}</span>
         </li>
-        <li className="done">
-          <IconCircleCheck size={20} aria-hidden />
-          <span>
-            Taken by the node<span className="sr-only">, done</span>
-          </span>
-          <span className="vault-step-when">{time}</span>
-        </li>
+        {taken ? (
+          <li className="done">
+            <IconCircleCheck size={20} aria-hidden />
+            <span>
+              Taken by the node<span className="sr-only">, done</span>
+            </span>
+            <span className="vault-step-when">{time}</span>
+          </li>
+        ) : (
+          <li className="warn" aria-current={stuck ? undefined : 'step'}>
+            <IconAlertCircle size={20} aria-hidden />
+            <span>No answer from the node</span>
+            <span className="vault-step-when">{time}</span>
+          </li>
+        )}
         {stuck ? (
           <li className="warn" aria-current="step">
             <IconAlertCircle size={20} aria-hidden />
             <span>Not going through</span>
           </li>
-        ) : (
+        ) : taken ? (
           <li className="now" aria-current="step">
             <IconCircleDot size={20} aria-hidden />
             <span>In a block</span>
             <span className="vault-step-when">{again ? 'again, usually within an hour' : 'usually within an hour'}</span>
           </li>
+        ) : (
+          <li className="todo">
+            <IconCircle size={20} aria-hidden />
+            <span>In a block</span>
+            <span className="vault-step-when">only if the node has it</span>
+          </li>
         )}
       </ol>
+      {!taken && !stuck && (
+        <Text size="sm" c="dimmed" className="vault-steps-note">
+          {handed === 'absent' && checkedAt !== null
+            ? `The node does not have it (checked ${whenInSentence(checkedAt)}), so it most likely did not go out. ${ABSENT_NEXT}`
+            : `No answer came back when it was handed over. ${UNANSWERED_NEXT}`}
+        </Text>
+      )}
       {again && (
         <Text size="sm" c="dimmed">
           A block had confirmed it, but that block is no longer on the node's chain.

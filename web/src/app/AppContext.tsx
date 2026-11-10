@@ -13,7 +13,7 @@ import type { Services } from './services';
 import { useScreenWakeLock, type WakeLockState } from './wakeLock';
 import { clearSendDraft, sendRecorded } from './sendDraft';
 import { forgetOwnAddresses } from './ownAddresses';
-import { notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING } from './words';
+import { notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING, UNANSWERED_TITLE } from './words';
 import { Spoken } from '../components/Spoken';
 
 /** A send in flight, or just finished; lives here so it survives the
@@ -112,6 +112,8 @@ export interface AppState {
   /** The current wallet's last send that reached the node, until dismissed or confirmed. */
   lastSend: LastSend | null;
   dismissLastSend: () => void;
+  /** The current wallet's pending sends that got no answer from the node: when that was, by transaction id (handOver in app/send.ts). */
+  unanswered: Record<string, number>;
   /** Look in the node's mempool for payments on their way in, now (Receive asks while it is open). */
   checkIncoming: () => Promise<void>;
 }
@@ -139,6 +141,7 @@ export function AppProvider({ services, children }: { services: Services; childr
   const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [sendFailure, setSendFailure] = useState<SendFailure | null>(null);
   const [lastSend, setLastSend] = useState<LastSend | null>(null);
+  const [unanswered, setUnanswered] = useState<Record<string, number>>({});
   const [network, setNetwork] = useState<Network>(services.settings.network);
   const [sendJob, setSendJob] = useState<SendJob | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -371,6 +374,21 @@ export function AppProvider({ services, children }: { services: Services; childr
     } catch {
       // Locked, as above.
     }
+    // The sends that got no answer, kept apart from the note above, which
+    // can be dismissed: a send's details go on saying what is known of it.
+    // One stays listed while its row waits and the node has not been seen
+    // holding it. A note left by a send the app was closed during counts.
+    let noAnswer: Record<string, number> = {};
+    try {
+      const kept = await services.accounts.unansweredSends(accountId);
+      const waiting = new Set(rows.filter((h) => h.kind === 'sent' && h.status === 'pending' && !h.mempoolSeenAt).map((h) => h.txid));
+      noAnswer = Object.fromEntries(Object.entries(kept).filter(([txid]) => waiting.has(txid)));
+      if (sent?.state === 'unconfirmed' && !sending.current && waiting.has(sent.txid) && !(sent.txid in noAnswer)) noAnswer[sent.txid] = sent.at;
+      if (JSON.stringify(noAnswer) !== JSON.stringify(kept)) await services.accounts.setUnansweredSends(accountId, noAnswer);
+    } catch {
+      // Locked, as above.
+    }
+    setUnanswered(noAnswer);
     setSendFailure(failure);
     setLastSend(sent);
     // Unlocked from start to end, or the read is not the wallet's history.
@@ -518,6 +536,10 @@ export function AppProvider({ services, children }: { services: Services; childr
           clearSendDraft(accountId);
           // Always noted: until the row settles, it says not to send again.
           noteLastSend(accountId, noteOf(e.txid, 'unconfirmed'));
+          await services.accounts
+            .unansweredSends(accountId)
+            .then((kept) => services.accounts.setUnansweredSends(accountId, { ...kept, [e.txid]: Date.now() }))
+            .catch(() => {});
           await refresh();
           if (window.location.pathname !== '/send' && document.visibilityState === 'visible') {
             notifications.show({ color: 'yellow', title: UNANSWERED_TITLE, message: e.message, autoClose: 10_000 });
@@ -761,8 +783,8 @@ export function AppProvider({ services, children }: { services: Services; childr
   const screenAwake = useScreenWakeLock(Boolean(sendJob && !sendJob.done) || (longScan && !locked));
 
   const value = useMemo<AppState>(
-    () => ({ services, ready, account, locked, sync, balance, history, utxos, refresh, loaded, syncNow, rescan, lastSyncedAt, online, setAccount, network, switchNetwork, switchAccount, removeAccount, pauseSync: stopSync, sendJob, screenAwake, startSend, cancelSend, awaitingApproval, approveSend, declineSend, dismissSendJob, sendFailure, dismissSendFailure, lastSend, dismissLastSend, checkIncoming: watchMempool, adoptNetwork: setNetwork }),
-    [services, ready, account, locked, sync, balance, history, utxos, refresh, loaded, syncNow, rescan, lastSyncedAt, online, network, switchNetwork, switchAccount, removeAccount, stopSync, sendJob, screenAwake, startSend, cancelSend, awaitingApproval, approveSend, declineSend, dismissSendJob, sendFailure, dismissSendFailure, lastSend, dismissLastSend, watchMempool],
+    () => ({ services, ready, account, locked, sync, balance, history, utxos, refresh, loaded, syncNow, rescan, lastSyncedAt, online, setAccount, network, switchNetwork, switchAccount, removeAccount, pauseSync: stopSync, sendJob, screenAwake, startSend, cancelSend, awaitingApproval, approveSend, declineSend, dismissSendJob, sendFailure, dismissSendFailure, lastSend, dismissLastSend, unanswered, checkIncoming: watchMempool, adoptNetwork: setNetwork }),
+    [services, ready, account, locked, sync, balance, history, utxos, refresh, loaded, syncNow, rescan, lastSyncedAt, online, network, switchNetwork, switchAccount, removeAccount, stopSync, sendJob, screenAwake, startSend, cancelSend, awaitingApproval, approveSend, declineSend, dismissSendJob, sendFailure, dismissSendFailure, lastSend, dismissLastSend, unanswered, watchMempool],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -801,8 +823,6 @@ export function sentText(amountNau: bigint, feeNau: bigint, hidden = false): str
   return `${show(amountNau)} NPT, plus a ${show(feeNau)} NPT fee.`;
 }
 
-/** The title of a send the node took without answering: it has ended, and may have gone through. */
-export const UNANSWERED_TITLE = 'The node did not answer';
 
 /** A block height for people to read, grouped like an amount. */
 export function showBlock(height: number): string {

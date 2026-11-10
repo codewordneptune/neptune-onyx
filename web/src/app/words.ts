@@ -40,8 +40,14 @@ export function sendStageText(stage: string, onSend = false): string {
 /** After a send is handed to the node: when it is final. */
 export const SENDING_UNTIL_CONFIRMED = 'It is final once a block confirms it, usually within an hour.';
 
-/** A send the node took without answering, after "Your 0.1 NPT to Alice": what to do about it. */
-export const MAY_HAVE_GONE_OUT = 'may have gone out. Before you send it again, wait until History shows it as Sent or Not sent.';
+/** A send handed to the node that got no answer, until the node has been asked about it. */
+export const UNANSWERED_TITLE = 'This send may have gone out';
+/** What happens next, after the sentence that says no answer came back. */
+export const UNANSWERED_NEXT = 'Do not send it again yet: the app checks with the node as it syncs, and says here what it finds.';
+/** The same send once the node, asked since, does not have it. */
+export const ABSENT_TITLE = 'This send most likely did not go out';
+/** The way on from there. It is safe: the next send spends one of this one's coins, so the two cannot both go through. */
+export const ABSENT_NEXT = 'To send it again, give up on this one first.';
 
 /**
  * Under the title "Not sent": the reason, without saying again that nothing

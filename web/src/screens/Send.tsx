@@ -10,7 +10,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
-import { formatNau, NAU_PER_COIN, showNau, UNANSWERED_TITLE, useApp } from '../app/AppContext';
+import { formatNau, NAU_PER_COIN, showNau, useApp } from '../app/AppContext';
 import { clearSendDraft, keepSendDraft, sendDraft, type ExtraPayee, type SendDraft } from '../app/sendDraft';
 import { useGlide } from '../app/glide';
 import { DESKTOP } from '../app/platform';
@@ -19,7 +19,7 @@ import { formatAbout, formatDuration, timeAgo } from '../util/time';
 import { QUOTE_OLD_MS, useQuote } from '../app/price';
 import { decimalsProblem, typedTotalNau } from '../util/amount';
 import { fiatOf, fiatOfTyped, fiatParts, formatFiat } from '../util/fiat';
-import { cleanNote, givenUpRivals, MAX_PAYMENTS, paymentsTotalNau, SEND_NOTE_MAX, RequiresLustrationError, sameSentRecently, SendBusyError, SendUnconfirmedError, type SendStage } from '../app/send';
+import { cleanNote, givenUpRivals, handOver, MAX_PAYMENTS, paymentsTotalNau, SEND_NOTE_MAX, RequiresLustrationError, sameSentRecently, SendBusyError, SendUnconfirmedError, type SendStage } from '../app/send';
 import { isCancellation } from '../app/passkey';
 import { WrongPasswordError } from '../storage/envelope';
 import { ContactPicker } from '../components/ContactPicker';
@@ -28,7 +28,8 @@ import { Avatar } from '../components/Avatar';
 import { Spoken } from '../components/Spoken';
 import { ChoiceField } from '../components/ChoiceField';
 import { Caution, ErrorLine, headingNear, Info, WarnLine } from '../components/Notice';
-import { MAY_HAVE_GONE_OUT, notSentReason, PREPARING_SEND, sendStageText } from '../app/words';
+import { notSentReason, PREPARING_SEND, sendStageText } from '../app/words';
+import { UnansweredSend } from '../components/UnansweredSend';
 import { usePendingSends } from '../app/pending';
 import { QrScanner } from '../components/QrScanner';
 import { PasswordField } from '../components/PasswordField';
@@ -291,7 +292,10 @@ interface Reviewed {
 }
 
 export function Send() {
-  const { services, account, balance, utxos, history, online, sync, syncNow, sendJob, screenAwake, startSend, cancelSend, dismissSendJob, dismissLastSend, dismissSendFailure } = useApp();
+  const { services, account, balance, utxos, history, online, sync, syncNow, sendJob, screenAwake, startSend, cancelSend, dismissSendJob, dismissLastSend, dismissSendFailure, lastSend, unanswered } = useApp();
+  // A send that got no answer, once the node has been asked and does not have it: when that was.
+  const unansweredRow = lastSend?.state === 'unconfirmed' ? history.find((h) => h.kind === 'sent' && h.txid === lastSend.txid) : undefined;
+  const unansweredCheckedAt = unansweredRow && unansweredRow.status === 'pending' && handOver(unansweredRow, unanswered) === 'absent' ? (unansweredRow.mempoolCheckedAt ?? null) : null;
   // Whether an address is this wallet's own, so a send to it says "yourself".
   const { isOwn } = usePendingSends();
   // Amounts hidden on Home stay hidden here, the review and its errors included.
@@ -1860,16 +1864,21 @@ export function Send() {
               </div>
             )}
             {sendJob.ending === 'unconfirmed' && (
-              <Caution title={UNANSWERED_TITLE} onClose={dismissResult} closeLabel="Dismiss">
-                <span>
-                  Your <Spoken text={hidden ? '••••' : showNau(paymentsTotalNau(sendJob.request))} /> NPT to <bdi>{whoOf(sendJob.request)}</bdi> {MAY_HAVE_GONE_OUT}
-                </span>
+              <UnansweredSend
+                what={
+                  <>
+                    <Spoken text={hidden ? '••••' : showNau(paymentsTotalNau(sendJob.request))} /> NPT to <bdi>{whoOf(sendJob.request)}</bdi>
+                  </>
+                }
+                checkedAt={unansweredCheckedAt}
+                onClose={dismissResult}
+              >
                 <span>
                   <UnstyledButton onClick={() => navigate('/')} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
                     See in History
                   </UnstyledButton>
                 </span>
-              </Caution>
+              </UnansweredSend>
             )}
             {sendJob.ending === 'stopped' && (
               <Info onClose={dismissResult} closeLabel="Dismiss">

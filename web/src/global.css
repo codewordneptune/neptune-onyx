@@ -1090,6 +1090,9 @@ button.vault-network:focus-visible {
   color: var(--v-warn-text);
   font-weight: 600;
 }
+.vault-steps .warn .vault-step-when {
+  font-weight: 400;
+}
 /* Steps still ahead (a send being made): muted, joined by a quieter line. */
 .vault-steps .todo {
   color: var(--v-muted);
@@ -1098,8 +1101,15 @@ button.vault-network:focus-visible {
   color: var(--v-faint);
 }
 .vault-steps li.now::after,
-.vault-steps li.todo::after {
+.vault-steps li.todo::after,
+.vault-steps li.warn::after {
   background: var(--v-faint);
+}
+/* What is known of a send that got no answer, under its steps and in line with them. */
+.vault-steps-note {
+  width: min(100%, 20rem);
+  margin-top: 4px;
+  text-align: left;
 }
 .vault-step-when {
   color: var(--v-muted);

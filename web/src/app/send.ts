@@ -224,9 +224,8 @@ export const SEND_LIFETIME_MS = (3 * 24 + 1) * 60 * 60 * 1000;
 /** How long nodes keep a send waiting for a block before dropping it (neptune-core's mempool). */
 export const MEMPOOL_KEEPS_MS = 10 * 60 * 60 * 1000;
 
-/** What to do about a send that may have gone out: said wherever one is. */
-export const MAY_HAVE_GONE =
-  'It may have gone out: it shows in History, waiting for a block. Before you send it again, wait until History shows it as Sent or Not sent.';
+/** What to do about a send that may have gone out, as its toast says it away from Home. */
+export const MAY_HAVE_GONE = 'Do not send it again yet: the app checks with the node as it syncs, and Home says what it finds.';
 
 /**
  * The transaction was handed to the node and no answer from the node came
@@ -240,9 +239,25 @@ export class SendUnconfirmedError extends Error {
     /** Why it is not known, when there is more to say than silence. */
     why?: string,
   ) {
-    super(why ? `${why} ${MAY_HAVE_GONE}` : MAY_HAVE_GONE);
+    super(`${why ?? 'No answer came back from the node.'} ${MAY_HAVE_GONE}`);
     this.name = 'SendUnconfirmedError';
   }
+}
+
+/** How long after a hand-over a node may still be taking the send in: asked sooner, its "no" says nothing yet. */
+export const NODE_SETTLES_MS = 60 * 1000;
+
+/**
+ * What is known of a pending send's hand-over to the node. 'taken': the
+ * node said so, or has been seen holding it. Otherwise no answer came back
+ * (`unanswered` holds when, by transaction id): 'absent' once the node,
+ * asked clearly after that, did not have it, and 'unknown' until then.
+ */
+export type HandOver = 'taken' | 'unknown' | 'absent';
+export function handOver(row: Pick<HistoryRecord, 'txid' | 'mempoolSeenAt' | 'mempoolCheckedAt'>, unanswered: Record<string, number>): HandOver {
+  const endedAt = unanswered[row.txid];
+  if (row.mempoolSeenAt || endedAt === undefined) return 'taken';
+  return row.mempoolCheckedAt && row.mempoolCheckedAt >= endedAt + NODE_SETTLES_MS ? 'absent' : 'unknown';
 }
 
 /** The person did not confirm the send (the password or passkey check was cancelled). Nothing was sent. */

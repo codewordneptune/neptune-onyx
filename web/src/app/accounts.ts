@@ -9,6 +9,7 @@ const LAST_SEND_FAILURE = 'lastSendFailure';
 /** The private note of when the password last changed: a backup file saved before then opens with the old one. */
 const PASSWORD_CHANGED = 'passwordChangedAt';
 const LAST_SEND = 'lastSend';
+const UNANSWERED_SENDS = 'unansweredSends';
 /** The private note that a send has started and not yet ended: found at an unlock, it is a send the app was closed during. */
 const SEND_IN_PROGRESS = 'sendInProgress';
 import { assertEnvelope, changePassword as reWrapSeed, checkSecret, DEFAULT_KDF, extractContentKey, isWeakerThanDefault, openBackup, openSeed, openSeedWithSecret, openWithPhrase, sealBackup, sealSeedKeepingKey, sealSeedUnlock, withNewPassword, wrapContentKey, type DeriveKey, type ExportFile } from '../storage/envelope';
@@ -455,6 +456,19 @@ export class AccountService {
   async setLastSend(accountId: string, note: LastSend | null): Promise<void> {
     if (this.engine.where(accountId, 'private') !== 'engine') return;
     await this.core.storeCommit!(accountId, [note ? { op: 'putPrivate', key: LAST_SEND, value: note } : { op: 'deletePrivate', key: LAST_SEND }]);
+  }
+
+  /** The sends handed to the node that got no answer: when that was, by transaction id. Kept like the notes above. */
+  async unansweredSends(accountId: string): Promise<Record<string, number>> {
+    if (this.engine.where(accountId, 'private') !== 'engine') return {};
+    const notes = (await this.core.storeRead!(accountId, 'private')) as { key: string; value: Record<string, number> }[];
+    return notes.find((n) => n.key === UNANSWERED_SENDS)?.value ?? {};
+  }
+
+  /** Keep that list, or clear it once it is empty. Throws while locked. */
+  async setUnansweredSends(accountId: string, sends: Record<string, number>): Promise<void> {
+    if (this.engine.where(accountId, 'private') !== 'engine') return;
+    await this.core.storeCommit!(accountId, [Object.keys(sends).length > 0 ? { op: 'putPrivate', key: UNANSWERED_SENDS, value: sends } : { op: 'deletePrivate', key: UNANSWERED_SENDS }]);
   }
 
   /** The note that a send is running, or null; kept like the others. Throws while locked. */

@@ -7,7 +7,7 @@ import { openVaultDb, type AccountRecord, type HistoryRecord, type UtxoRecord, t
 import { CHAIN_PARTS, type InputPlan, type SendPlan, type SendRequest, type StoredUtxo, type WalletCore } from '../backend/types';
 import { chainView, testEngine, type TestEngine } from '../backend/engineForTests';
 import type { Prover } from '../backend/types';
-import { cleanNote, givenUpRivals, mayStillGo, removable, RequiresLustrationError, RIVAL_GONE, SAME_PAYMENT_WINDOW_MS, sameSentRecently, SEND_NOTE_MAX, SendCancelledError, SendNotApprovedError, SendService, SendUnconfirmedError, sendStamp } from './send';
+import { cleanNote, givenUpRivals, handOver, mayStillGo, NODE_SETTLES_MS, removable, RequiresLustrationError, RIVAL_GONE, SAME_PAYMENT_WINDOW_MS, sameSentRecently, SEND_NOTE_MAX, SendCancelledError, SendNotApprovedError, SendService, SendUnconfirmedError, sendStamp } from './send';
 
 function stored(hash: string, amount: string, height: number): StoredUtxo {
   return { hash, amount_nau: amount, amount, key_kind: 'generation', key_index: 0, release_date_ms: null, confirmed_height: height, confirmed_block: 'b', confirmed_timestamp_ms: 0, recovery: { aocl_index: height } };
@@ -281,7 +281,7 @@ describe('send service', () => {
       node.failWith = failure;
       const error = (await service.send(request, () => {}).catch((e) => e)) as Error;
       expect(error).toBeInstanceOf(SendUnconfirmedError);
-      expect(error.message).toMatch(/Before you send it again, wait until History shows it as Sent or Not sent\.$/);
+      expect(error.message).toMatch(/Do not send it again yet: .* Home says what it finds\.$/);
       if (failure instanceof NodeError && failure.code === 'http') expect(error.message).toMatch(/^The node's server answered with an error \(HTTP 504\)/);
       expect((await view.get('history', 'acc:sent:tx-abc'))?.status).toBe('pending');
       expect(await service.spendable()).toEqual([]);
@@ -687,5 +687,28 @@ describe('sends that already paid the same', () => {
     const now = Date.now();
     const rows = [{ ...base, key: 'k1', txid: 't1', status: 'confirmed', timestampMs: now - 1000, stampMs: now - SAME_PAYMENT_WINDOW_MS - 1 }] as HistoryRecord[];
     expect(sameSentRecently(rows, [{ address: 'nolgar1bob', nau: 5n }], now)).toEqual([]);
+  });
+});
+
+describe('handOver', () => {
+  const row = { txid: 't', mempoolSeenAt: null, mempoolCheckedAt: null };
+  const noAnswerAt = 1_000_000;
+
+  it('is taken when the node answered: nothing says otherwise', () => {
+    expect(handOver(row, {})).toBe('taken');
+    expect(handOver({ ...row, mempoolCheckedAt: noAnswerAt * 2 }, {})).toBe('taken');
+  });
+
+  it('is unknown after no answer, until the node has been asked clearly later', () => {
+    expect(handOver(row, { t: noAnswerAt })).toBe('unknown');
+    expect(handOver({ ...row, mempoolCheckedAt: noAnswerAt + NODE_SETTLES_MS - 1 }, { t: noAnswerAt })).toBe('unknown');
+  });
+
+  it('is absent once the node, asked after that, does not have it', () => {
+    expect(handOver({ ...row, mempoolCheckedAt: noAnswerAt + NODE_SETTLES_MS }, { t: noAnswerAt })).toBe('absent');
+  });
+
+  it('is taken once the node is seen holding it, answer or no answer', () => {
+    expect(handOver({ ...row, mempoolSeenAt: noAnswerAt + 5, mempoolCheckedAt: noAnswerAt + NODE_SETTLES_MS * 3 }, { t: noAnswerAt })).toBe('taken');
   });
 });
