@@ -4611,3 +4611,72 @@ html {
   background: var(--v-accent-soft);
   color: var(--v-accent-text);
 }
+
+/* Forced colours (a Windows contrast theme). The system repaints every
+   colour and drops fills and shadows, which is where the app draws its
+   edges and marks what is chosen. Each shape gets a real edge here, and
+   what is chosen takes the system's highlight. Outside this mode nothing
+   changes. */
+@media (forced-colors: active) {
+  /* Things to press. */
+  .mantine-Button-root.mantine-Button-root,
+  .vault-choice-field,
+  .vault-filter-chip,
+  .mantine-Switch-track,
+  .vault-tabs .mantine-Tabs-list,
+  .vault-theme-preview {
+    border: 1px solid ButtonBorder;
+  }
+  /* Surfaces and the marks that stand on them. */
+  .mantine-Paper-root:not(.vault-bare),
+  .mantine-Modal-content,
+  .mantine-Menu-dropdown,
+  .mantine-Select-dropdown,
+  .vault-recipient,
+  .vault-address-box,
+  .vault-state-pill,
+  .vault-status-pill,
+  .vault-receipt-state,
+  .vault-avatar,
+  .vault-row-icon {
+    border: 1px solid CanvasText;
+  }
+  /* The small "what does this mean?" mark sits in a line of text: the edge
+     the system gives an icon button would run over the words beside it. */
+  .vault-info-button.vault-info-button {
+    border: 0;
+  }
+  /* What is chosen: Receive's switch, a switch that is on, a filter, the
+     theme, the option the arrow keys are on, the current tab. */
+  .vault-tabs .mantine-Tabs-list::after,
+  .mantine-Switch-input:checked + .mantine-Switch-track,
+  .vault-tab.active::before {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    box-shadow: none;
+  }
+  .vault-tabs .mantine-Tabs-tab[data-active] {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
+  .mantine-Switch-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+    box-shadow: none;
+  }
+  .mantine-Switch-input:checked + .mantine-Switch-track .mantine-Switch-thumb {
+    background: HighlightText;
+  }
+  .vault-filter-chip[aria-pressed='true'],
+  .vault-theme-tile:has(input:checked) .vault-theme-preview,
+  .vault-choice-option[data-combobox-selected],
+  .mantine-Select-option[data-combobox-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .vault-theme-tile:has(input:checked) .vault-theme-preview {
+    outline-width: 3px;
+    outline-offset: 2px;
+  }
+}
