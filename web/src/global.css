@@ -4510,6 +4510,14 @@ html {
     max-width: 5em;
   }
 }
+/* Text so large for the screen that the header takes two rows of it: it
+   scrolls away with the page, as both bars do in a very short window. The
+   tab bar stays. */
+@media (max-width: 13.5em) {
+  .vault-topbar.vault-topbar {
+    position: static;
+  }
+}
 /* At the largest sizes four labels no longer fit side by side: the current
    tab keeps its label, and the others their icons and their names for a
    screen reader. */
