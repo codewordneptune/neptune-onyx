@@ -9,6 +9,9 @@
 /** A send this device is still making: nothing has left the wallet. */
 export const PREPARING_SEND = 'Preparing your send';
 
+/** What the wait is for, said where a send waits for its proof. */
+export const PROVING_IS = 'Your device is making a proof that this send is valid. It is what lets the network accept it without seeing the amount or who it is to.';
+
 /** A send the node has, until a block confirms it. */
 export const SENT_WAITING = 'Sent, waiting for a block';
 

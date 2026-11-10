@@ -28,7 +28,7 @@ import { Avatar } from '../components/Avatar';
 import { Spoken } from '../components/Spoken';
 import { ChoiceField } from '../components/ChoiceField';
 import { Caution, ErrorLine, headingNear, Info, WarnLine } from '../components/Notice';
-import { notSentReason, PREPARING_SEND, sendStageText } from '../app/words';
+import { notSentReason, PREPARING_SEND, PROVING_IS, sendStageText } from '../app/words';
 import { UnansweredSend } from '../components/UnansweredSend';
 import { usePendingSends } from '../app/pending';
 import { QrScanner } from '../components/QrScanner';
@@ -1209,6 +1209,10 @@ export function Send() {
                 {sendJob.progress.note && <WarnLine mt={4}>{sendJob.progress.note}</WarnLine>}
               </div>
               <div className="vault-sent-foot">
+                {/* What the wait is for. Once the proof is made it is no longer said, and keeps its room so nothing moves. */}
+                <Text size="sm" c="dimmed" aria-hidden={handing || undefined} style={handing ? { visibility: 'hidden' } : undefined}>
+                  {PROVING_IS}
+                </Text>
                 <Text size="sm" c="dimmed">
                   {screenAwake === 'refused'
                     ? DESKTOP

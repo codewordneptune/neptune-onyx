@@ -4334,9 +4334,9 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   margin-top: 12px;
   text-align: left;
 }
-/* The foot: what to keep doing and Stop while the send is made, then the
-   two ways on. Its room is kept from one to the other, so the middle does
-   not move when the buttons come. */
+/* The foot: what the wait is for, what to keep doing and Stop while the
+   send is made, then the two ways on. Its room is kept from one to the
+   other, so the middle does not move when the buttons come. */
 .vault-sent-foot {
   align-self: stretch;
   display: flex;
@@ -4344,8 +4344,15 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  min-height: 6.5rem;
+  min-height: 10.5rem;
   margin-top: 16px;
+}
+/* A screen too short for that room: the foot follows the steps instead,
+   so what it says is on screen without scrolling. */
+@media (max-height: 759.98px) {
+  .vault-sent-foot {
+    min-height: 0;
+  }
 }
 .vault-sent-actions {
   align-self: stretch;
