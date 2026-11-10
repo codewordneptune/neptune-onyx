@@ -3077,14 +3077,31 @@ html {
     margin-block: -12px;
   }
 }
-/* An on/off setting (Settings): what it is, then the switch at the row's end. */
+/* An on/off setting (Settings): its name as a setting's name is written,
+   with the switch at the end of that line, and what it does across the row
+   under both. */
 .vault-switch-row {
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
 }
 .vault-switch-text {
-  flex: 1;
-  min-width: 0;
+  display: contents;
+}
+.vault-switch-row .mantine-Switch-label {
+  grid-area: 1 / 1;
+  padding: 0;
+  font-size: var(--v-fs-sm);
+  font-weight: 600;
+}
+.vault-switch-row .mantine-Switch-track {
+  grid-area: 1 / 2;
+}
+.vault-switch-row .mantine-Switch-description {
+  grid-area: 2 / 1 / auto / -1;
+  margin: 0;
+  padding: 0;
 }
 /* A Copy button that has just copied: green, with a tick, for a moment
    (util/clipboard.ts). The green carries white text at 5.4:1. */
