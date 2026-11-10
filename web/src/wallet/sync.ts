@@ -56,7 +56,7 @@ export const RESTORE_HANDOVER = 10;
 export const MAX_ROLLBACK_ON_WORD = 10;
 
 /** What a fast restore says on a node with no coin index. */
-const NO_INDEX = 'This node does not support fast restore. Rescan from a block or a date instead, or choose another node in Settings.';
+const NO_INDEX = 'This node does not support fast restore. Rescan from a block or a date instead, or choose another node in Settings, Advanced.';
 
 /** A fast restore stops asking after this many rounds and says so, rather than reporting a restore it cannot vouch for. */
 const RESTORE_ROUNDS = 40;
@@ -195,7 +195,7 @@ export class SyncEngine {
         const theirs = await this.node.network();
         const ours = account.network;
         if (theirs !== null && !(theirs === ours || (ours === 'testnet' && theirs.startsWith('testnet')))) {
-          throw new Error(`This node runs ${nodeNetworkLabel(theirs)}, and this wallet is on ${networkLabel(ours)}. Check the node URL in Settings.`);
+          throw new Error(`This node runs ${nodeNetworkLabel(theirs)}, and this wallet is on ${networkLabel(ours)}. Check the node URL in Settings, Advanced.`);
         }
         this.networkCheckedFor = this.node.url;
       }
@@ -270,7 +270,7 @@ export class SyncEngine {
           // the node still has and go on from there; give up after a few
           // rounds rather than chase a node that never agrees with itself.
           unlinked += 1;
-          if (unlinked > 3) throw new Error('The node keeps answering with blocks that do not follow the ones this wallet has scanned. Try again later, or choose another node in Settings.');
+          if (unlinked > 3) throw new Error('The node keeps answering with blocks that do not follow the ones this wallet has scanned. Try again later, or choose another node in Settings, Advanced.');
           await this.rollBackIfForked(tip.height, height - 1, prevHash, true);
           const rolled = await this.ledger({ op: 'startPass', tipHeight: tip.height });
           height = rolled.syncedHeight + 1;
@@ -288,7 +288,7 @@ export class SyncEngine {
       // A node that names a newest block and then does not hand over the
       // blocks up to it leaves the wallet short of it: not up to date.
       if (synced < tip.height) {
-        return this.progress('error', synced, tip.height, `The node says its newest block is ${tip.height}, but it did not send the blocks after block ${synced}, so this wallet is not up to date. Try again later, or choose another node in Settings.`);
+        return this.progress('error', synced, tip.height, `The node says its newest block is ${tip.height}, but it did not send the blocks after block ${synced}, so this wallet is not up to date. Try again later, or choose another node in Settings, Advanced.`);
       }
       // Sends of this device no block took in time, by the time of the
       // newest block this wallet checked, not the node's word: their coins
@@ -465,17 +465,17 @@ export class SyncEngine {
     // date, or lying does exactly this. Dropping the whole local view on
     // its word would be the node deciding; the person decides, by rescanning.
     if (target === null && stored.length > 0) {
-      throw new Error('None of the blocks this wallet has scanned are on this node\'s chain. The node may be on another chain or out of date. Nothing was changed. If you trust this node, rescan in Settings.');
+      throw new Error('None of the blocks this wallet has scanned are on this node\'s chain. The node may be on another chain or out of date. Nothing was changed. If you trust this node, rescan in Settings, Advanced.');
     }
     // With no block kept below, the rollback goes back to before the start.
     const height = target?.[0] ?? (await this.scanSettings()).birthdayHeight - 1;
     const depth = syncedHeight - height;
     if (depth > MAX_ROLLBACK_ON_WORD) {
       if (target === null) {
-        throw new Error('The node says the last block this wallet scanned is no longer on its chain, and this wallet keeps no older block to go back to. Nothing was changed. If you trust this node, rescan in Settings.');
+        throw new Error('The node says the last block this wallet scanned is no longer on its chain, and this wallet keeps no older block to go back to. Nothing was changed. If you trust this node, rescan in Settings, Advanced.');
       }
       if (!(await this.showsHeavierChain(height, tipHeight))) {
-        throw new Error(`The node says the last ${depth} blocks this wallet scanned are no longer on its chain, but it did not show a chain with more work in their place. Nothing was changed. Try again later, or choose another node in Settings.`);
+        throw new Error(`The node says the last ${depth} blocks this wallet scanned are no longer on its chain, but it did not show a chain with more work in their place. Nothing was changed. Try again later, or choose another node in Settings, Advanced.`);
       }
     }
     await this.rollBack(height, target?.[1] ?? null);

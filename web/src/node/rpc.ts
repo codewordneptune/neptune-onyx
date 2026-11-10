@@ -173,7 +173,7 @@ export class NodeClient {
 
   /** Where to look when this node fails: nowhere, for the default node. */
   private check(): string {
-    return this.isDefault ? ' Nothing is wrong with your wallet or its settings. Try again later, or choose another node in Settings.' : ' Check the node URL in Settings.';
+    return this.isDefault ? ' Nothing is wrong with your wallet or its settings. Try again later, or choose another node in Settings, Advanced.' : ' Check the node URL in Settings, Advanced.';
   }
 
   /**
@@ -241,7 +241,7 @@ export class NodeClient {
       const status = response.status;
       throw new NodeError(
         status >= 500
-          ? `${this.who()} is not answering properly (HTTP ${status}). Try again in a moment.${this.isDefault ? '' : ' If it keeps happening, check the node URL in Settings.'}`
+          ? `${this.who()} is not answering properly (HTTP ${status}). Try again in a moment.${this.isDefault ? '' : ' If it keeps happening, check the node URL in Settings, Advanced.'}`
           : `${this.who()} refused the request (HTTP ${status}).${this.check()}`,
         'http',
         method,

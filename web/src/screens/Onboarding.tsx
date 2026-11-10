@@ -475,7 +475,7 @@ export function Onboarding() {
             <StepTop count="Step 1 of 3" onBack={() => { markUnfinished(false); setPhrase([]); setRevealed(false); setStep('welcome'); }} />
             <Title order={2} tabIndex={-1} className="vault-step-title">
               <span className="sr-only">Step 1 of 3: </span>
-              Write down these 18 words
+              Write down these 18 words: your seed phrase
             </Title>
             <Text size="sm" c="dimmed">In order, on paper. Anyone with these words can spend your coins. {NATIVE ? 'If this device is lost, only what you write down brings the wallet back.' : 'Clearing the browser deletes everything except what you write down.'}</Text>
             {/* Covered until asked for, so whoever is looking, or a recording
@@ -532,9 +532,9 @@ export function Onboarding() {
             </Title>
             <Text size="sm" c="dimmed">
               {nextSlot === undefined
-                ? 'Tap a word in the grid to take it out again.'
+                ? 'Choose a word in the grid to take it out again.'
                 : Object.keys(slots).length === 0
-                  ? `Tap the missing words in order, starting with word ${nextSlot + 1}.`
+                  ? `Choose the missing words in order, starting with word ${nextSlot + 1}.`
                   : `Next: word ${nextSlot + 1}.`}
             </Text>
             {/* Only the five missing places, by their numbers, with the words to
@@ -566,7 +566,7 @@ export function Onboarding() {
               ))}
             </Group>
             {allPlaced && !confirmed && (
-              <Caution>Some words are in the wrong place. Tap a word to take it out and try again.</Caution>
+              <Caution>Some words are in the wrong place. Choose a word to take it out and try again.</Caution>
             )}
             {/* The step's one main button spans the card, as on every other step. */}
             <Button ref={continueRef} disabled={!confirmed} onClick={() => setStep('password')}>Continue</Button>
@@ -688,7 +688,7 @@ function FileStep({ busy, error, onFile, onBack, onPicking }: { busy: boolean; e
         ) : (
           <Stack gap={6}>
             <Text size="sm" c="dimmed">
-              {fast ? `Restores in seconds. ${FAST_LEARNS}` : "Scans every block from the file's start on this device. The node learns nothing."}
+              {fast ? `Restores in seconds. ${FAST_LEARNS}` : "Scans every block from the file's start on this device. The node learns nothing about your coins."}
             </Text>
             <UnstyledButton onClick={(e) => openChoice(e, () => setOptionsOpen(true))} aria-expanded={false} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
               Change
@@ -853,7 +853,7 @@ function ImportStep({
   const restoreSummary = fast
     ? `Finds all your payments in seconds. ${FAST_LEARNS}`
     : when === 'unknown'
-      ? 'Finds all your payments by scanning every block on this device, about 8 to 10 GB on Mainnet. The node learns nothing.'
+      ? 'Finds all your payments by scanning every block on this device, about 8 to 10 GB on Mainnet. The node learns nothing about your coins.'
       : when === 'month'
         ? `Looks for payments from ${monthName ?? (Number(birthday) > 1 ? `block ${showBlock(Number(birthday))}` : 'the date you choose')}.`
         : 'Starts now: this seed phrase has never received a payment.';

@@ -80,7 +80,7 @@ describe('what a node may say, and where a node may be', () => {
     expect(gateway.message).toMatch(/The node at node\.example is not answering properly \(HTTP 504\)/);
     const page = (await answering('<html>Sign in</html>').tipDigest().catch((e) => e)) as NodeError;
     expect(page.code).toBe('garbled');
-    expect(page.message).toMatch(/node\.example answered, but not as a Neptune node\. Check the node URL in Settings\./);
+    expect(page.message).toMatch(/node\.example answered, but not as a Neptune node\. Check the node URL in Settings, Advanced\./);
     expect(await answering('{"jsonrpc":"2.0","id":1,"result":{}}').submitTransaction({})).toBeNull();
     expect(await answering('{"jsonrpc":"2.0","id":1,"result":{"success":false}}').submitTransaction({})).toBe(false);
     // The default node is not the person's to fix.

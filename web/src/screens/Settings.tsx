@@ -390,6 +390,8 @@ function SettingsSections({ section }: { section: SectionKey }) {
 
   // Saving is explicit; the test result is kept per network.
   const [testing, setTesting] = useState(false);
+  // A message about the node says where the node is set. On that page itself it need not.
+  const onThisPage = (message: string) => message.split(' in Settings, Advanced').join('');
   // A node URL is looked at, then asked two things: whether it answers,
   // and which network it runs. Only a URL that passes is ever saved, since
   // a saved URL is used at once, by the sync, for this wallet.
@@ -409,7 +411,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
       }
       result = { ok: true, text: `Connected · block ${showBlock(height)}`, at: Date.now() };
     } catch (e) {
-      result = { ok: false, text: (e as Error).message, at: Date.now() };
+      result = { ok: false, text: onThisPage((e as Error).message), at: Date.now() };
     }
     setProbe(result);
     setTesting(false);
@@ -430,7 +432,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
       : sync.phase === 'done'
         ? { ok: true, text: `Connected · block ${showBlock(sync.syncedHeight)}`, at: lastSyncedAt ?? undefined }
         : sync.phase === 'error' && sync.nodeDown
-          ? { ok: false, text: sync.message ?? 'The node is not answering.' }
+          ? { ok: false, text: onThisPage(sync.message ?? 'The node is not answering.') }
           : null;
   const shown = testing || !fromSync || (probe?.at && fromSync.at && probe.at > fromSync.at) ? probe : fromSync;
   const nodeSaid = (
@@ -793,7 +795,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
             <SettingItem name="Node">
               <TextInput
                 w="100%"
-                label="Address"
+                label="Node URL"
                 description={testNetsShown ? `Used on ${NETWORK_LABELS[network]}; each network has its own.` : undefined}
                 value={nodeUrl}
                 onChange={(e) => setNodeUrl(e.currentTarget.value)}

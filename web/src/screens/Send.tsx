@@ -1945,7 +1945,7 @@ export function Send() {
                     Try again
                   </UnstyledButton>
                   <UnstyledButton onClick={() => navigate('/settings/advanced', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link">
-                    Settings
+                    Node settings
                   </UnstyledButton>
                 </Group>
               </Caution>

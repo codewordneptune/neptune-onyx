@@ -294,7 +294,7 @@ export function sendStamp(nowMs: number, tipTimestampMs: number | null): { stamp
 /** What a node's refusal of a send means, in words, for the refusals the app knows. */
 function refusalText(e: Error): string | null {
   if (/FutureDated/.test(e.message)) return "Nothing was sent: the node says this send is dated in the future. This device's clock may be ahead; set the date and time to automatic, then send again.";
-  if (/TooOld/.test(e.message)) return "Nothing was sent: the node says this send is dated too far in the past. Either this device's clock is behind, or the node is behind the network. Check the date and time, then try again, or choose another node in Settings.";
+  if (/TooOld/.test(e.message)) return "Nothing was sent: the node says this send is dated too far in the past. Either this device's clock is behind, or the node is behind the network. Check the date and time, then try again, or choose another node in Settings, Advanced.";
   return null;
 }
 
@@ -520,7 +520,7 @@ export class SendService {
           again = `A new block arrived, so the proof is being made again (attempt ${attempt + 1} of ${MAX_SEND_ATTEMPTS}). Nothing has been sent yet.`;
           continue;
         }
-        throw new Error('Nothing was sent: the node says one of the coins is already spent. Wait for the next block, then try again; if it keeps happening, rescan in Settings to refresh your coins.');
+        throw new Error('Nothing was sent: the node says one of the coins is already spent. Wait for the next block, then try again; if it keeps happening, rescan in Settings, Advanced to refresh your coins.');
       }
       if (accepted === null) throw new SendUnconfirmedError(txid, "The node's answer did not say whether it took this send.");
       if (!accepted) {

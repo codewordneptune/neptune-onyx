@@ -728,7 +728,7 @@ export function Home() {
             : "This wallet lives only in this browser. Export a backup file so you can restore it, with its contacts, if the browser's data is cleared."}
           <div>
             <UnstyledButton onClick={() => navigate('/settings/backup', { state: { from: 'home' } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link">
-              Export backup file
+              Back up
             </UnstyledButton>
           </div>
         </Caution>
@@ -766,7 +766,7 @@ export function Home() {
                   Report a problem
                 </UnstyledButton>
                 <UnstyledButton onClick={() => navigate('/settings/advanced', { state: { from: 'home' } })} fz="xs" c="var(--v-accent-text)" className="vault-tap-link">
-                  Settings
+                  Node settings
                 </UnstyledButton>
               </span>
             )}

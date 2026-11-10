@@ -523,7 +523,7 @@ describe('sync engine', () => {
     node.getBlocks = async () => [];
     const result = await engine.syncOnce();
     expect(result.phase).toBe('error');
-    expect(result.message).toBe('The node says its newest block is 14, but it did not send the blocks after block 10, so this wallet is not up to date. Try again later, or choose another node in Settings.');
+    expect(result.message).toBe('The node says its newest block is 14, but it did not send the blocks after block 10, so this wallet is not up to date. Try again later, or choose another node in Settings, Advanced.');
     expect(result.syncedHeight).toBe(10);
   });
 

@@ -31,7 +31,7 @@ export function sendStageText(stage: string, onSend = false): string {
     case 'offline':
       return 'Waiting for a connection';
     case 'submitting':
-      return 'Submitting to the node';
+      return 'Handing it to the node';
     case 'done':
       return SENT_WAITING;
     default:
