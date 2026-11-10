@@ -482,18 +482,6 @@ h3.mantine-Title-root.vault-prose-heading {
 .mantine-Input-input:focus-within {
   border-color: var(--v-accent);
 }
-/* Keyboard focus also draws the ring a button has. A browser counts typing
-   as keyboard use, so a text field shows it whenever it has focus. A
-   password field's box wraps its input: the second rule, kept apart so that
-   a browser without :has() still reads the first. */
-.mantine-Input-input:focus-visible {
-  outline: 2px solid var(--v-accent);
-  outline-offset: 2px;
-}
-.mantine-Input-input:has(> input:focus-visible) {
-  outline: 2px solid var(--v-accent);
-  outline-offset: 2px;
-}
 .mantine-InputWrapper-label {
   font-size: var(--v-fs-sm);
   font-weight: 600;
