@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
 import { formatNau, NAU_PER_COIN, showBlock, showNau, useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { coinAddressKey, addressKey, readLabels, type AddressLabels } from '../app/addressLabels';
 import { EXPIRED_NOTE, handOver, mayStillGo, MEMPOOL_KEEPS_MS, removable, SEND_LIFETIME_MS, SEND_NOTE_MAX, type HandOver } from '../app/send';
 import { readReceivedNotes, receivedCoinOf, writeReceivedNote, type ReceivedNotes } from '../app/receivedNotes';
@@ -224,7 +225,7 @@ export function Home() {
     try {
       given = await services.sendService(account.id).forget(givingUp.txid);
     } catch (e) {
-      setGiveUpError((e as Error).message);
+      setGiveUpError(errorText(e));
       return;
     } finally {
       setGiveUpBusy(false);
@@ -263,7 +264,7 @@ export function Home() {
     try {
       await services.sendService(account.id).remove(removing);
     } catch (e) {
-      setRemoveError((e as Error).message);
+      setRemoveError(errorText(e));
       return;
     } finally {
       setRemoveBusy(false);
@@ -1442,7 +1443,7 @@ function ExportHistory({ opened, onClose, account, entries, rowOf }: { opened: b
       URL.revokeObjectURL(url);
       setSaid({ done: true, text: `${count(chosen.length)} saved as ${fileName}.` });
     } catch (e) {
-      setSaid({ done: false, text: (e as Error).message });
+      setSaid({ done: false, text: errorText(e) });
     } finally {
       setBusy(false);
     }
@@ -1622,7 +1623,7 @@ function RebuildNotice({ accountId, why }: { accountId: string; why: string }) {
       await refresh();
       void syncNow();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -1725,7 +1726,7 @@ function NoteEditor({ note, onSave }: { note: string | null; onSave: (text: stri
       await onSave(text);
       close();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

@@ -12,6 +12,7 @@ import { MoreButton } from '../components/MoreButton';
 import { iconSection } from '../app/layout';
 import { Sheet } from '../components/Sheet';
 import { useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { ownAddresses } from '../app/ownAddresses';
 import { ErrorLine } from '../components/Notice';
 import { QrScanner } from '../components/QrScanner';
@@ -56,7 +57,7 @@ export function ContactsPanel() {
       await services.contacts.remove(removing.key);
       setSaid(`${removing.name} removed.`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     }
     setRemoving(null);
     await load();
@@ -297,7 +298,7 @@ export function ContactForm({
     try {
       await onSave(name, address);
     } catch (e) {
-      const message = (e as Error).message;
+      const message = errorText(e);
       // Said at the field it is about; anything else under the buttons.
       if (/already have a contact called/.test(message)) setNameError(message);
       else if (/already saved/.test(message) && !fixedAddress) setAddressError(message);
@@ -407,7 +408,7 @@ function RenameForm({ initial, onSave, onCancel }: { initial: string; onSave: (n
           nameField.current?.focus();
           return;
         }
-        onSave(name).catch((err: Error) => (/already have a contact called/.test(err.message) ? setNameError(err.message) : setError(err.message)));
+        onSave(name).catch((err: Error) => (/already have a contact called/.test(err.message) ? setNameError(err.message) : setError(errorText(err))));
       }}
     >
       <Stack>

@@ -11,6 +11,7 @@ import { Anchor, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
 import { IconCheck, IconCopy } from '@tabler/icons-react';
 
 import { showBlock, useApp } from '../app/AppContext';
+import { lastUnexpected } from '../app/errorText';
 import { LINKS } from '../app/links';
 import { ANDROID, DESKTOP, NATIVE } from '../app/platform';
 import { useCopied } from '../util/clipboard';
@@ -39,6 +40,8 @@ export function DeviceDetails({ report = false }: { report?: boolean }) {
   const network = account?.network ?? services.settings.network;
   const nodeUrl = services.settings.nodeUrls[network] || DEFAULT_NODE_URLS[network];
   const failedSend = sendFailure ?? (sendJob?.ending === 'failed' && sendJob.error ? { at: sendJob.startedAt, message: sendJob.error } : null);
+  // An internal error a screen showed in general words (app/errorText.ts): its own text, for the report.
+  const unexpected = lastUnexpected();
   const walletFacts: FactRow[] = account
     ? [
         {
@@ -77,6 +80,7 @@ export function DeviceDetails({ report = false }: { report?: boolean }) {
     { label: 'Network', value: NETWORK_LABELS[network] },
     { label: 'Node', value: `${nodeUrl}${nodeUrl === DEFAULT_NODE_URLS[network] ? ' (the default)' : ''}` },
     ...walletFacts,
+    { label: 'Last unexpected error', value: unexpected ? `${formatDateTime(unexpected.at)}: ${unexpected.text}` : 'None since the app was opened', state: unexpected ? 'warn' : undefined },
     ...(accountId ? engine.problems(accountId).map((problem): FactRow => ({ label: 'Did not move', value: problem, state: 'warn' })) : []),
   ];
   const proof: FactRow[] | null = last

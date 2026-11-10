@@ -32,6 +32,7 @@ import { crossFade } from '../app/screenTransition';
 import { Logo } from '../components/Logo';
 import { BACKGROUND_LOCK_CHOICES_MS, backgroundLockOf, LOCK_CHOICES_MS, lockTimeoutOf } from '../app/accounts';
 import { showBlock, showNau, useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { NewPasswordFields, newPasswordOk } from '../components/NewPasswordFields';
 import { Caution, Done, ErrorLine, Info } from '../components/Notice';
 import { DESKTOP, NATIVE } from '../app/platform';
@@ -411,7 +412,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
       }
       result = { ok: true, text: `Connected · block ${showBlock(height)}`, at: Date.now() };
     } catch (e) {
-      result = { ok: false, text: onThisPage((e as Error).message), at: Date.now() };
+      result = { ok: false, text: onThisPage(errorText(e)), at: Date.now() };
     }
     setProbe(result);
     setTesting(false);
@@ -482,7 +483,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
       }
       setExportAsking(false);
       setMessage(null);
-      setExportError((e as Error).message);
+      setExportError(errorText(e));
       return;
     } finally {
       setExportPassword('');
@@ -510,7 +511,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
         setMessage({ done: true, text: `Backup file saved to ${saved}. It is encrypted with your password.` });
       } catch (e) {
         setMessage(null);
-        setExportError((e as Error).message);
+        setExportError(errorText(e));
       }
       return;
     }
@@ -553,7 +554,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
       setPhrase(await services.accounts.revealPhrase(account.id, revealPassword));
       setAsking(false);
     } catch (e) {
-      setRevealError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : (e as Error).message);
+      setRevealError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : errorText(e));
     } finally {
       setRevealPassword('');
       setRevealing(false);
@@ -1032,7 +1033,7 @@ function ConfirmSendsOff({ onClose }: { onClose: () => void }) {
       onClose();
     } catch (e) {
       // Closing the system sheet is a choice: the password is there instead.
-      if (!isCancellation(e)) setPasskeyError((e as Error).message);
+      if (!isCancellation(e)) setPasskeyError(errorText(e));
       inputRef.current?.focus();
     } finally {
       setPasskeyBusy(false);
@@ -1059,7 +1060,7 @@ function ConfirmSendsOff({ onClose }: { onClose: () => void }) {
       await refresh();
       onClose();
     } catch (e) {
-      setError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : (e as Error).message);
+      setError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : errorText(e));
       inputRef.current?.focus();
       inputRef.current?.select();
     } finally {
@@ -1159,7 +1160,7 @@ function ChangePassword() {
       setOpen(false);
     } catch (e) {
       if (e instanceof WrongPasswordError) setCurrentError('Wrong password. Try again.');
-      else setError((e as Error).message);
+      else setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -1406,7 +1407,7 @@ function PasskeyCard() {
     } catch (e) {
       // Closing the system sheet is a choice, not a failure, as on the lock screen.
       if (e instanceof WrongPasswordError) setPasswordError('Wrong password. Try again.');
-      else if (!isCancellation(e)) setError((e as Error).message);
+      else if (!isCancellation(e)) setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -1529,7 +1530,7 @@ function WalletCard() {
       setNameError(null);
       await refresh();
     } catch (e) {
-      setNameError((e as Error).message);
+      setNameError(errorText(e));
     }
   };
 
@@ -1603,7 +1604,7 @@ function RemoveWalletCard() {
       notifications.show({ color: 'green', message: `${name} was removed from this device.` });
       navigate('/');
     } catch (e) {
-      setError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : (e as Error).message);
+      setError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -1722,7 +1723,7 @@ function RescanCard() {
       setOpen(false);
       setStarted(true);
     } catch (e) {
-      setRescanError((e as Error).message);
+      setRescanError(errorText(e));
     } finally {
       setBusy(false);
     }

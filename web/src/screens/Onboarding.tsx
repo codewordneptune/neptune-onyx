@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { WALLET_NAME_MAX, WalletNameTakenError } from '../app/accounts';
 import { showBlock, useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { nodeFor } from '../app/services';
 import { PocLine } from '../components/PocNotice';
 import { Logo } from '../components/Logo';
@@ -179,7 +180,7 @@ export function Onboarding() {
       setInterrupted(false);
       setStep('show');
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -266,7 +267,7 @@ export function Onboarding() {
       navigate('/');
     } catch (e) {
       if (e instanceof WalletNameTakenError) setNameError(e.message);
-      else setError((e as Error).message);
+      else setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -301,7 +302,7 @@ export function Onboarding() {
       }
       navigate('/');
     } catch (e) {
-      setError(e instanceof WrongPasswordError ? 'Wrong password. Use the password the backup file was exported with.' : (e as Error).message);
+      setError(e instanceof WrongPasswordError ? 'Wrong password. Use the password the backup file was exported with.' : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -885,7 +886,7 @@ function ImportStep({
       }
       onPhrase(words);
     } catch (e) {
-      setPhraseError((e as Error).message);
+      setPhraseError(errorText(e));
     } finally {
       setChecking(false);
     }

@@ -20,6 +20,7 @@ import { Spoken } from '../components/Spoken';
 import { ChoiceField } from '../components/ChoiceField';
 
 import { formatNau, showNau, useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { ADDRESS_LABEL_MAX, addressKey, cleanLabel, coinAddressKey, markGiven, readGiven, readLabels, writeLabel, type AddressLabels } from '../app/addressLabels';
 import { coinKeyOfReceipt } from '../util/history';
 import { useQuote } from '../app/price';
@@ -183,7 +184,7 @@ export function Receive() {
       setUnnaming(null);
       refocus(addressKey(k, i));
     } catch (e) {
-      setUnnameError((e as Error).message);
+      setUnnameError(errorText(e));
     }
   };
 
@@ -348,7 +349,7 @@ export function Receive() {
           setQr('');
         }
       } catch (e) {
-        if (!cancelled) setAddressError((e as Error).message);
+        if (!cancelled) setAddressError(errorText(e));
       }
     })();
     return () => {
@@ -956,7 +957,7 @@ function AddressNameForm({ title, initial, onSave, onCancel }: { title: string; 
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(text).catch((err: Error) => setError(err.message));
+        onSave(text).catch((err: Error) => setError(errorText(err)));
       }}
     >
       <Stack>

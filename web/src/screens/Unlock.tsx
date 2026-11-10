@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 let promptedThisLoad = false;
 
 import { useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { NewPasswordFields, newPasswordOk } from '../components/NewPasswordFields';
 import { ErrorLine } from '../components/Notice';
 import { PhraseField, phraseWords } from '../components/PhraseField';
@@ -58,7 +59,7 @@ export function Unlock() {
         setPasskeyError('This device did not offer the passkey. Unlock with the password, then turn passkey unlock off in Settings, or set it up again.');
         const quiet = services.settings.passkeyQuiet ?? [];
         if (!quiet.includes(account.id)) void services.updateSettings({ passkeyQuiet: [...quiet, account.id] });
-      } else if (!isCancellation(e) && !(e instanceof UnlockCancelledError)) setPasskeyError((e as Error).message);
+      } else if (!isCancellation(e) && !(e instanceof UnlockCancelledError)) setPasskeyError(errorText(e));
       inputRef.current?.focus();
     } finally {
       setPasskeyBusy(false);
@@ -90,7 +91,7 @@ export function Unlock() {
       setPassword('');
     } catch (e) {
       // Overtaken by a lock (another wallet picked, or the app hidden): the screen that follows says enough.
-      if (!(e instanceof UnlockCancelledError)) setError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : (e as Error).message);
+      if (!(e instanceof UnlockCancelledError)) setError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : errorText(e));
       if (e instanceof WrongPasswordError) setShaking(true);
       // What was typed stays, selected: retyping replaces it, and one slip can
       // be fixed where it is instead of typing the whole password again.
@@ -232,7 +233,7 @@ function ForgotPassword({ account, opened, onClose }: { account: AccountRecord; 
       await services.accounts.checkSeedPhrase(account.id, words);
       setStep('password');
     } catch (e) {
-      setPhraseError(e instanceof WrongPhraseError ? "These words are not this wallet's seed phrase." : (e as Error).message);
+      setPhraseError(e instanceof WrongPhraseError ? "These words are not this wallet's seed phrase." : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -251,7 +252,7 @@ function ForgotPassword({ account, opened, onClose }: { account: AccountRecord; 
       if (e instanceof UnlockCancelledError) {
         notifications.show({ color: 'green', message: 'Password changed. Unlock with the new one.', autoClose: 10_000 });
         close();
-      } else setError((e as Error).message);
+      } else setError(errorText(e));
     } finally {
       setBusy(false);
     }

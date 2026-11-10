@@ -14,6 +14,7 @@ import { useScreenWakeLock, type WakeLockState } from './wakeLock';
 import { clearSendDraft, sendRecorded } from './sendDraft';
 import { forgetOwnAddresses } from './ownAddresses';
 import { notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING, UNANSWERED_TITLE } from './words';
+import { errorText } from './errorText';
 import { Spoken } from '../components/Spoken';
 
 /** A send in flight, or just finished; lives here so it survives the
@@ -549,7 +550,7 @@ export function AppProvider({ services, children }: { services: Services; childr
         // A lock during a send ends it before the node hears of it: the
         // failure is the lock, whatever the step that noticed it said.
         const lockedOut = services.accounts.currentAccountId !== accountId;
-        const message = e instanceof RequiresLustrationError ? null : lockedOut ? 'Nothing was sent: the wallet was locked before the send was finished. Unlock and send again.' : (e as Error).message;
+        const message = e instanceof RequiresLustrationError ? null : lockedOut ? 'Nothing was sent: the wallet was locked before the send was finished. Unlock and send again.' : errorText(e);
         if (message && provingSince !== null) {
           // Diagnostics keeps the technical account, where there is one.
           const detail = (e as Error & { detail?: string }).detail;

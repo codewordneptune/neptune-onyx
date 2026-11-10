@@ -11,6 +11,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
 import { formatNau, NAU_PER_COIN, showNau, useApp } from '../app/AppContext';
+import { errorText } from '../app/errorText';
 import { clearSendDraft, keepSendDraft, sendDraft, type ExtraPayee, type SendDraft } from '../app/sendDraft';
 import { useGlide } from '../app/glide';
 import { DESKTOP } from '../app/platform';
@@ -837,7 +838,7 @@ export function Send() {
       await services.accounts.verifyPassword(account.id, password);
       ok = true;
     } catch (e) {
-      setPasswordError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : (e as Error).message);
+      setPasswordError(e instanceof WrongPasswordError ? 'Wrong password. Try again.' : errorText(e));
     } finally {
       setChecking(false);
     }
@@ -856,7 +857,7 @@ export function Send() {
       await services.accounts.verifyPasskey(account.id);
       ok = true;
     } catch (e) {
-      if (!isCancellation(e)) setPasskeyError((e as Error).message);
+      if (!isCancellation(e)) setPasskeyError(errorText(e));
     } finally {
       setPasskeyBusy(false);
     }
