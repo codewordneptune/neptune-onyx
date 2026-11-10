@@ -1,6 +1,6 @@
 import { Modal, type ModalProps } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 
 import { useBackCloses } from '../app/backCloses';
 import { PHONE, useLayout } from '../app/layout';
@@ -35,6 +35,46 @@ function useEscapeCloses(opened: boolean, onClose: () => void) {
   }, [opened]);
 }
 
+/** A sheet's text fields: where a person types, pastes or scans something in. */
+const TEXT_FIELDS = 'input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), textarea';
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+/**
+ * Whether a sheet's fields hold something they did not open with. A tap on
+ * the dimmed page then leaves the sheet open: it is too easy a slip to cost
+ * a typed address or a seed phrase. Each field's text is noted once the
+ * sheet has opened (a form may open filled in, as a contact being renamed
+ * does), and a field that appears later is noted when it takes focus.
+ */
+function useChangedFields(opened: boolean) {
+  const root = useRef<HTMLDivElement>(null);
+  const atOpen = useRef<Map<Element, string> | null>(null);
+  useEffect(() => {
+    if (!opened) return;
+    atOpen.current = null;
+    const fields = () => Array.from(root.current?.querySelectorAll<TextField>(TEXT_FIELDS) ?? []);
+    // After the opening transition, by when a form has put its starting values in.
+    const timer = window.setTimeout(() => {
+      atOpen.current = new Map(fields().map((field) => [field, field.value]));
+    }, 300);
+    const onFocus = (event: FocusEvent) => {
+      const field = event.target as TextField;
+      if (atOpen.current && root.current?.contains(field) && field.matches?.(TEXT_FIELDS) && !atOpen.current.has(field)) atOpen.current.set(field, field.value);
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('focusin', onFocus);
+    };
+  }, [opened]);
+  const changed = () => {
+    const noted = atOpen.current;
+    if (!noted) return false;
+    return Array.from(root.current?.querySelectorAll<TextField>(TEXT_FIELDS) ?? []).some((field) => field.value !== (noted.get(field) ?? ''));
+  };
+  return { root, changed };
+}
+
 /**
  * A dialog that Back closes, without leaving the screen under it
  * (app/backCloses.ts). On a phone it rises from the bottom, where the
@@ -44,16 +84,32 @@ function useEscapeCloses(opened: boolean, onClose: () => void) {
  *
  * Closing one that is a step of a task (Send's review) goes back a step:
  * `back` names that step, at the header's start in place of the cross.
+ *
+ * A tap outside closes it, unless something has been entered in it; the
+ * close button, Escape, Back and the swipe down close it either way.
  */
 export function Sheet({ back, ...given }: ModalProps & { back?: string }) {
   useBackCloses(given.opened, given.onClose);
   useEscapeCloses(given.opened && given.closeOnEscape !== false, given.onClose);
   const phone = useLayout(PHONE);
   const drag = useRef<{ y: number; at: number; sheet: HTMLElement; pointer: number } | null>(null);
+  const { root, changed } = useChangedFields(given.opened);
+  const outside = {
+    ref: root,
+    closeOnClickOutside: false,
+    overlayProps: {
+      ...given.overlayProps,
+      onClick: (event: MouseEvent<HTMLDivElement>) => {
+        given.overlayProps?.onClick?.(event);
+        if (given.closeOnClickOutside !== false && !changed()) given.onClose();
+      },
+    },
+  };
   const props: ModalProps = !back
-    ? { ...given, closeOnEscape: false }
+    ? { ...given, ...outside, closeOnEscape: false }
     : {
         ...given,
+        ...outside,
         closeOnEscape: false,
         className: [given.className, 'vault-sheet-backed'].filter(Boolean).join(' '),
         closeButtonProps: { ...given.closeButtonProps, icon: <IconChevronLeft size={16} />, children: back, 'aria-label': back, className: 'vault-sheet-back' },
