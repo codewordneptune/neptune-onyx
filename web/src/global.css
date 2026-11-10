@@ -989,10 +989,12 @@ button.vault-network:focus-visible {
   gap: 12px;
 }
 /* With large text Send and the menu move under the name, rather than
-   squeeze it to a letter a line. */
+   squeeze it to a letter a line. On a 320 px phone they stay beside it, and
+   a long name takes the lines it needs. */
 .vault-contact-head > .vault-row-title {
   flex: 1 1 0;
-  min-width: min(100%, 7em);
+  min-width: min(100%, 6em);
+  -webkit-line-clamp: unset;
 }
 /* The buttons (40 px, 44 on touch) reach into the row's padding, so the
    name's line keeps its 18 px and the address sits right under it. */
