@@ -3,6 +3,8 @@
 // in a block is Pending; a send is being prepared while this device makes
 // it, and is sent, waiting for a block, once the node has it; the change a
 // pending send brings back is on hold; and only the wallet is locked.
+// A block confirms a payment; the person approves a send (with the
+// password or passkey); and the seed phrase, written down, is checked.
 
 /** A send this device is still making: nothing has left the wallet. */
 export const PREPARING_SEND = 'Preparing your send';
@@ -25,7 +27,7 @@ export function sendStageText(stage: string, onSend = false): string {
     case 'proving':
       return 'Proving';
     case 'confirming':
-      return onSend ? 'Ready: confirm it' : 'Ready: confirm it on Send';
+      return onSend ? 'Ready: approve it' : 'Ready: approve it on Send';
     case 'offline':
       return 'Waiting for a connection';
     case 'submitting':

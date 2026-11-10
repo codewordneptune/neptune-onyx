@@ -260,10 +260,10 @@ export function handOver(row: Pick<HistoryRecord, 'txid' | 'mempoolSeenAt' | 'me
   return row.mempoolCheckedAt && row.mempoolCheckedAt >= endedAt + NODE_SETTLES_MS ? 'absent' : 'unknown';
 }
 
-/** The person did not confirm the send (the password or passkey check was cancelled). Nothing was sent. */
+/** The person did not approve the send (the password or passkey check was cancelled). Nothing was sent. */
 export class SendNotApprovedError extends Error {
   constructor() {
-    super('Not confirmed, so nothing was sent.');
+    super('Not approved, so nothing was sent.');
     this.name = 'SendNotApprovedError';
   }
 }

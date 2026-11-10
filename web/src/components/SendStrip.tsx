@@ -45,7 +45,7 @@ export function SendStrip() {
   const contact = others === 0 ? contacts.find((c) => c.address === first.toLowerCase()) : undefined;
   const who = (contacts.find((c) => c.address === first.toLowerCase())?.name ?? abbreviateAddress(first)) + (others ? ` and ${others} more` : '');
   const hidden = services.settings.hideBalance ?? false;
-  const step = `${proving ? 'Proving on this device' : sendStageText(progress.stage)}${awaitingApproval && progress.stage !== 'confirming' ? ' · confirm it on Send' : ''}`;
+  const step = `${proving ? 'Proving on this device' : sendStageText(progress.stage)}${awaitingApproval && progress.stage !== 'confirming' ? ' · approve it on Send' : ''}`;
   // The same clock as the Send screen: the time left from this device's
   // last proof, until the proof runs past it.
   const last = services.settings.lastProving;

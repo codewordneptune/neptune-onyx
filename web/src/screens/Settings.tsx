@@ -625,7 +625,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
           <div className="vault-setting-items">
             <SettingItem name="Seed phrase">
               <Text size="sm" c="dimmed">
-                {account?.backupConfirmed ? 'Confirmed at setup. Brings back your coins.' : 'Not confirmed yet. Brings back your coins.'}
+                {account?.backupConfirmed ? 'Checked at setup. Brings back your coins.' : 'Not checked yet. Brings back your coins.'}
               </Text>
               <Button variant="light" onClick={togglePhrase} disabled={!account} aria-label={phrase ? 'Hide seed phrase' : 'Show seed phrase'}>
                 {phrase ? 'Hide' : 'Show'}
@@ -987,7 +987,7 @@ function ConfirmSendsSetting() {
         ref={switchRef}
         labelPosition="left"
         classNames={SWITCH_ROW}
-        label="Confirm each send with the password or passkey"
+        label="Ask for the password or passkey before each send"
         description={on ? 'Asked on the review, before anything leaves this wallet.' : 'Sends from this wallet go out as soon as they are ready. Anyone with the unlocked device can send.'}
         checked={on}
         onChange={(e) => {
@@ -1067,7 +1067,7 @@ function ConfirmSendsOff({ onClose }: { onClose: () => void }) {
 
   return (
     <form
-      aria-label="Turn off send confirmation"
+      aria-label="Stop asking before each send"
       onSubmit={(e) => {
         e.preventDefault();
         void withPassword();

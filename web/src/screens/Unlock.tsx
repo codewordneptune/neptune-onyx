@@ -302,7 +302,7 @@ function ForgotPassword({ account, opened, onClose }: { account: AccountRecord; 
         >
           <Stack>
             <Text size="sm" c="dimmed">
-              Seed phrase confirmed. Choose a new password for this wallet.
+              Seed phrase checked. Choose a new password for this wallet.
             </Text>
             <NewPasswordFields password={password} onPassword={setPassword} again={again} onAgain={setAgain} label="New password (at least 8 characters)" repeatLabel="Repeat new password" autoFocus checked={checked} />
             <Group grow>

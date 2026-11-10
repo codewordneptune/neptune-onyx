@@ -528,7 +528,7 @@ export function Onboarding() {
             <StepTop label="Show the words again" count="Step 2 of 3" onBack={() => setStep('show')} />
             <Title order={2} tabIndex={-1} className="vault-step-title">
               <span className="sr-only">Step 2 of 3: </span>
-              Confirm your seed phrase
+              Check your seed phrase
             </Title>
             <Text size="sm" c="dimmed">
               {nextSlot === undefined
