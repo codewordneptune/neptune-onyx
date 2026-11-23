@@ -16,7 +16,7 @@ import { clearSendDraft, keepSendDraft, sendDraft, type ExtraPayee, type SendDra
 import { useGlide } from '../app/glide';
 import { DESKTOP } from '../app/platform';
 import { iconSection, PHONE, useLayout } from '../app/layout';
-import { formatAbout, formatDuration, timeAgo } from '../util/time';
+import { formatAbout, formatDuration, formatTime, timeAgo } from '../util/time';
 import { QUOTE_OLD_MS, useQuote } from '../app/price';
 import { decimalsProblem, typedTotalNau } from '../util/amount';
 import { fiatOf, fiatOfTyped, fiatParts, formatFiat } from '../util/fiat';
@@ -301,7 +301,7 @@ export function Send() {
   // A send that got no answer, once the node has been asked and does not have it: when that was.
   const unansweredCheckedAt = jobRow && jobRow.status === 'pending' && handOver(jobRow, unanswered) === 'absent' ? (jobRow.mempoolCheckedAt ?? null) : null;
   // Whether an address is this wallet's own, so a send to it says "yourself".
-  const { isOwn } = usePendingSends();
+  const { isOwn, sends: pendingSends, onHoldNau } = usePendingSends();
   // Amounts hidden on Home stay hidden here, the review and its errors included.
   const hidden = services.settings.hideBalance ?? false;
   const spendableText = `Spendable ${hidden ? '••••' : showNau(balance.spendableNau)} NPT`;
@@ -377,6 +377,15 @@ export function Send() {
   const contactName = (address: string): string | null => {
     const wanted = address.trim().toLowerCase();
     return (wanted && contacts.find((c) => c.address === wanted)?.name) || null;
+  };
+  /** Why a send is short when change of earlier sends is on its way back: what can go now, whose change the rest is, and when it comes. */
+  const heldWhy = (feeNau: bigint): string => {
+    const one = pendingSends.length === 1 ? pendingSends[0] : null;
+    const from = one ? `your ${formatTime(one.timestampMs)} send${one.recipient ? ` to ${contactName(one.recipient) ?? abbreviateAddress(one.recipient)}` : ''}` : 'sends still waiting for a block';
+    const back = `comes back once a block confirms ${one ? 'it' : 'them'}, usually within an hour.`;
+    if (hidden) return `Part of your balance is change from ${from}, and ${back}`;
+    const now = balance.spendableNau > feeNau ? balance.spendableNau - feeNau : 0n;
+    return `You can send up to ${showNau(now)} NPT now. Another ${showNau(onHoldNau)} NPT is change from ${from}, and ${back}`;
   };
   // Who a send went to, as every notice about it names them, Home's too:
   // the contact, or the address shortened, and how many more.
@@ -639,9 +648,11 @@ export function Send() {
         const spendable = hidden ? 'the spendable balance' : `the spendable balance of ${showNau(balance.spendableNau)} NPT`;
         // Said at the recipient open, the one being typed in, or the last.
         const at = openNow === null ? extras.length - 1 : extras.findIndex((x) => x.id === openNow);
-        if (extras.length === 0) amountMessage = `Amount plus fee exceeds ${spendable}`;
-        else if (at < 0) amountMessage = `The amounts plus the fee exceed ${spendable}`;
-        else moreMessages[at] = `The amounts plus the fee exceed ${spendable}`;
+        // Short only by change on its way back: what can go now, and when the rest comes.
+        const held = onHoldNau > 0n && total + f.nau <= balance.spendableNau + onHoldNau ? heldWhy(f.nau) : null;
+        if (extras.length === 0) amountMessage = held ?? `Amount plus fee exceeds ${spendable}`;
+        else if (at < 0) amountMessage = held ?? `The amounts plus the fee exceed ${spendable}`;
+        else moreMessages[at] = held ?? `The amounts plus the fee exceed ${spendable}`;
       } else {
         // Unusual: more than 1 NPT, or more than the payments themselves and above every preset.
         const one = BigInt(await services.core.parseAmount('1'));
