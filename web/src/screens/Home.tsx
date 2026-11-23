@@ -53,6 +53,7 @@ const LISTINGS: [Listing, string][] = [
 export function Home() {
   const { balance, sync, history, utxos, syncNow, lastSyncedAt, online, services, refresh, account, dismissSendJob, loaded, sendFailure: failure, dismissSendFailure, lastSend, dismissLastSend, unanswered, screenAwake, sendJob } = useApp();
   const phone = useLayout(PHONE);
+  const start = useScanStart(account);
   // A send that failed while the person was elsewhere is easy to miss as a
   // toast; it stays here until dismissed, and survives a reload.
   const dismissFailure = () => {
@@ -1082,7 +1083,9 @@ export function Home() {
               Finding your payments…
             </Text>
           ) : (
-            // As a wallet starts: what happens next, and the way to begin.
+            // As a wallet starts: what happens next, and the way to begin. A
+            // restore that found nothing says so, and what to check: one
+            // wrong word can still make a seed phrase, of an empty wallet.
             <div className="vault-empty">
               <svg className="vault-empty-art" viewBox="0 0 140 104" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                 <circle cx="70" cy="54" r="24" fill="var(--v-accent-soft)" />
@@ -1091,13 +1094,27 @@ export function Home() {
                 <circle cx="121" cy="40" r="4.5" fill="currentColor" stroke="none" />
                 <circle cx="24" cy="72" r="2.5" fill="currentColor" stroke="none" opacity="0.6" />
               </svg>
-              <Text fw={600}>Your wallet is ready</Text>
-              <Text c="dimmed" size="sm" maw={320}>
-                Share your address. A payment shows here as soon as the node sees it, and is confirmed by the next block, usually within about 10 minutes.
-              </Text>
-              <Button mt={4} leftSection={<IconArrowDownLeft size={16} />} onClick={() => navigate('/receive')}>
-                Receive
-              </Button>
+              {start?.restored ? (
+                <>
+                  <Text fw={600}>No payments found for this seed phrase</Text>
+                  <Text c="dimmed" size="sm" maw={320}>
+                    Expected coins? Check each word against your paper: one wrong word can still be accepted, and it opens a different, empty wallet. Your address on Receive tells at once: compare it with one you used before.
+                  </Text>
+                  <Button mt={4} leftSection={<IconArrowDownLeft size={16} />} onClick={() => navigate('/receive')}>
+                    Compare your address
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Text fw={600}>Your wallet is ready</Text>
+                  <Text c="dimmed" size="sm" maw={320}>
+                    Share your address. A payment shows here as soon as the node sees it, and is confirmed by the next block, usually within about 10 minutes.
+                  </Text>
+                  <Button mt={4} leftSection={<IconArrowDownLeft size={16} />} onClick={() => navigate('/receive')}>
+                    Receive
+                  </Button>
+                </>
+              )}
               {account && <SearchedFrom account={account} />}
             </div>
           )
@@ -1181,6 +1198,8 @@ export function Home() {
                 Show {Math.min(PAGE, entries.length - shown)} older
               </UnstyledButton>
             )}
+            {/* Under the oldest row: where this wallet's History starts, when that is not the start of the chain. */}
+            {account && !narrowed && entries.length <= shown && <SearchedFrom account={account} foot />}
           </div>
         )}
         </Stack>
@@ -1670,48 +1689,78 @@ function RebuildNotice({ accountId, why }: { accountId: string; why: string }) {
 }
 
 /**
- * Under an empty history: where this wallet looks for payments from. A
- * restore aimed at too late a date shows nothing, and this says how to look
- * further back. After a fast restore, which asks about the whole chain, it
- * says that instead. A wallet that starts on the day it was made, as one
- * from a new seed phrase does, has nothing older to look for: nothing.
+ * Where a wallet's scan starts, and whether the wallet was restored rather
+ * than made here: by a fast restore, from the chain's first block, or from a
+ * block dated before the day it was made (a new seed phrase starts on that
+ * day). `date` is the start block's: undefined while the node is asked,
+ * null when it cannot say.
  */
-function SearchedFrom({ account }: { account: AccountRecord }) {
+function useScanStart(account: AccountRecord | null): { from: number; date: number | null | undefined; fast: boolean; restored: boolean } | null {
   const { services } = useApp();
-  const navigate = useNavigate();
-  // The start block's date: undefined while the node is asked, null when it cannot say.
-  const [date, setDate] = useState<number | null | undefined>(undefined);
-  const from = account.birthdayHeight;
+  const [dated, setDated] = useState<{ id: string; from: number; date: number | null } | null>(null);
+  const id = account?.id ?? '';
+  const from = account?.birthdayHeight ?? 0;
+  const fast = Boolean(account?.restoredAt || account?.restore === 'fast');
   useEffect(() => {
-    if (account.restoredAt || from <= 1) return;
+    if (!id || fast || from <= 1) return;
     let live = true;
     void services
       .node()
       .blockHeaderAt(from)
       .then(
-        (h) => live && setDate(h?.timestamp ?? null),
-        () => live && setDate(null),
+        (h) => live && setDated({ id, from, date: h?.timestamp ?? null }),
+        () => live && setDated({ id, from, date: null }),
       );
     return () => {
       live = false;
     };
-  }, [services, from, account.restoredAt]);
-  if (account.restoredAt) {
-    return (
+  }, [services, id, from, fast]);
+  if (!account) return null;
+  const date = dated?.id === id && dated.from === from ? dated.date : undefined;
+  const restored = fast || from === 1 || (typeof date === 'number' && dayKey(date) !== dayKey(account.createdAt));
+  return { from, date, fast, restored };
+}
+
+/**
+ * Where this wallet looks for payments from: under an empty History, or at
+ * its foot under the oldest row. A restore aimed at too late a date misses
+ * older payments, and this says how to look further back. Under an empty
+ * History after a fast restore, which asks about the whole chain, it says
+ * that instead. A wallet that starts on the day it was made, as one from a
+ * new seed phrase does, has nothing older to look for: nothing.
+ */
+function SearchedFrom({ account, foot = false }: { account: AccountRecord; foot?: boolean }) {
+  const navigate = useNavigate();
+  const start = useScanStart(account);
+  if (!start) return null;
+  if (start.fast) {
+    return foot || !account.restoredAt ? null : (
       <Text c="dimmed" size="sm">
         A fast restore checked the whole chain and found no payments to this wallet.
       </Text>
     );
   }
+  const { from, date } = start;
   if (from <= 1 || date === undefined) return null;
   if (date !== null && dayKey(date) === dayKey(account.createdAt)) return null;
-  return (
+  const when = (
+    <>
+      block <Spoken text={showBlock(from)} />
+      {date ? ` (${formatDate(date)})` : ''}
+    </>
+  );
+  const rescan = (
+    <UnstyledButton onClick={() => navigate('/settings/advanced#rescan', { state: { from: 'home' } })} fz="sm" className="vault-inline-link">
+      Rescan from an earlier date
+    </UnstyledButton>
+  );
+  return foot ? (
+    <Text c="dimmed" size="sm" mt="sm">
+      History starts at {when}, where this wallet&apos;s scan began. Expecting an older payment? {rescan}
+    </Text>
+  ) : (
     <Text c="dimmed" size="sm">
-      This wallet looks for payments from block <Spoken text={showBlock(from)} />
-      {date ? ` (${formatDate(date)})` : ''}. Expecting an older one?{' '}
-      <UnstyledButton onClick={() => navigate('/settings/advanced#rescan', { state: { from: 'home' } })} fz="sm" className="vault-inline-link">
-        Rescan from an earlier date
-      </UnstyledButton>
+      This wallet looks for payments from {when}. Expecting an older one? {rescan}
     </Text>
   );
 }
