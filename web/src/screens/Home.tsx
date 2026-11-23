@@ -37,6 +37,7 @@ import { LINKS } from '../app/links';
 import { abbreviateAddress } from '../util/address';
 import { useCopied } from '../util/clipboard';
 import { coinKeyOfReceipt, groupHistory, type HistoryEntry } from '../util/history';
+import { INCOMING_KEY_PREFIX } from '../wallet/mempool';
 import { arrivals, type Listed } from '../util/arrivals';
 import { dayAhead, dayKey, dayLabel, formatAbout, formatDate, formatDateTime, formatTime, timeAgo, whenInSentence } from '../util/time';
 
@@ -175,7 +176,16 @@ export function Home() {
   // The entry whose details are open, read from History as it is now: a
   // send that confirms while its sheet is open says so there and then.
   const [opened, setDetail] = useState<HistoryEntry | null>(null);
-  const detail = opened ? (entries.find((e) => e.record.key === opened.record.key) ?? opened) : null;
+  // A payment on its way and its confirmed row do not share a key: an open
+  // one is followed to the confirmed row by its coin's commitment.
+  const confirmedOf = (e: HistoryEntry): HistoryEntry | undefined => {
+    const at = e.record.key.indexOf(INCOMING_KEY_PREFIX);
+    if (e.kind !== 'received' || at < 0) return undefined;
+    const commitment = e.record.key.slice(at + INCOMING_KEY_PREFIX.length);
+    const coin = utxos.find((u) => (u.stored as StoredUtxo | undefined)?.commitment === commitment);
+    return coin ? entries.find((x) => x.kind === 'received' && x.record.status === 'confirmed' && coinKeyOfReceipt(x.record) === coin.hash) : undefined;
+  };
+  const detail = opened ? (entries.find((e) => e.record.key === opened.record.key) ?? confirmedOf(opened) ?? opened) : null;
   const [why, setWhy] = useState(false);
   // The sheet's technical rows are folded until asked for, and fold again for the next entry.
   const [tech, setTech] = useState(false);
@@ -1270,6 +1280,10 @@ export function Home() {
               />
             ) : account && detail.kind !== 'received' && sentCoinOf(detail.record) ? (
               <NoteEditor key={detail.record.key} note={noteOf(detail)} onSave={async (text: string) => setSentNotes(await writeSentNote(services.core, services.accounts.engine, account.id, detail.record, text))} />
+            ) : detail.kind === 'received' && detail.record.status === 'pending' ? (
+              <Text size="sm" c="dimmed">
+                You can add a note once a block confirms this payment.
+              </Text>
             ) : (
               noteOf(detail) && <DetailRow label="Note" value={noteOf(detail) as string} isolate />
             )}
