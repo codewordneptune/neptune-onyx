@@ -37,7 +37,7 @@ import { PasswordField } from '../components/PasswordField';
 import { ContactForm } from './Contacts';
 import { abbreviateAddress, addressKindNote, parsePaymentText } from '../util/address';
 import { networkLabel } from '../util/network';
-import { confirmsSends, type ContactRecord, type HistoryRecord } from '../storage/db';
+import { confirmsSends, type ContactRecord, type HistoryRecord, type SendAgain } from '../storage/db';
 
 // Fee presets. Every level clears the default proof-upgrader floor of
 // about 0.017 NPT; the spread is for when upgraders or composers have
@@ -52,6 +52,7 @@ const FEE_PRESETS: { value: string; label: string; fee: string }[] = [
  * Below this, nodes usually do not finish proving a send (the proof
  * upgraders' default floor is about 0.017 NPT), so it may never confirm.
  */
+const REFILLED = 'The form is filled in again from the send that failed. Nothing was sent.';
 const LOW_FEE = '0.02';
 const DEFAULT_PRESET = 'medium';
 const DEFAULT_FEE = FEE_PRESETS.find((p) => p.value === DEFAULT_PRESET)!.fee;
@@ -314,7 +315,7 @@ export function Send() {
   const navigate = useNavigate();
   // `link`: a payment link opened from another app or a web page, in the
   // phone app (app/paymentLinks.ts), read below as a scanned code is.
-  const arrival = location.state as { recipient?: string; fresh?: boolean; link?: string; refill?: boolean } | null;
+  const arrival = location.state as { recipient?: string; fresh?: boolean; link?: string; refill?: boolean; again?: SendAgain } | null;
   const prefill = arrival?.recipient;
   // "Send to" a contact, a new send by shortcut, or a payment link starts
   // with an empty form: a draft's amount or extra recipients were meant for
@@ -1113,25 +1114,30 @@ export function Send() {
   };
   // A send that failed sent nothing: its form comes back on request, for
   // another try, through the review and the password again.
-  const refill = () => {
-    if (sendJob?.ending !== 'failed') return;
-    const [first, ...rest] = sendJob.request.payments;
-    const { note: sentNote, request } = sendJob;
+  const fillAgain = (again: SendAgain) => {
+    const [first, ...rest] = again.payments;
     clearForm();
     setRecipient(first?.recipient ?? '');
     setAmount(first?.amount ?? '');
     setExtras(rest.map((p) => ({ id: nextExtraId.current++, recipient: p.recipient, amount: p.amount, recipientError: null, amountError: null })));
     setOpenId(null);
-    setFeePreset(FEE_PRESETS.find((p) => p.fee === request.fee)?.value ?? 'custom');
-    setFee(request.fee);
-    setNote(sentNote ?? '');
-    dismissResult();
-    setFormSaid('The form is filled in again from the send that failed. Nothing was sent.');
+    setFeePreset(FEE_PRESETS.find((p) => p.fee === again.fee)?.value ?? 'custom');
+    setFee(again.fee);
+    setNote(again.note ?? '');
   };
-  // Home's "Fill in the form again" lands here.
+  const refill = () => {
+    if (sendJob?.ending !== 'failed') return;
+    fillAgain({ payments: sendJob.request.payments, fee: sendJob.request.fee, note: sendJob.note });
+    dismissResult();
+    setFormSaid(REFILLED);
+  };
+  // Home's "Fill in the form again" lands here: with the form its note kept, or the send still in memory.
   useEffect(() => {
-    if (!arrival?.refill) return;
-    refill();
+    if (arrival?.again) {
+      fillAgain(arrival.again);
+      setFormSaid(REFILLED);
+    } else if (arrival?.refill) refill();
+    else return;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);

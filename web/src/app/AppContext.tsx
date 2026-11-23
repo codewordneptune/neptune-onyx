@@ -566,7 +566,12 @@ export function AppProvider({ services, children }: { services: Services; childr
         setSendJob((job) => (job ? { ...job, done: true, error: message, ending: message ? 'failed' : null } : job));
         // Refused by the node after its note was written: the note goes back to what it was.
         if (recorded) noteLastSend(accountId, earlierNote);
-        if (message) noteSendFailure(accountId, { at: Date.now(), accountId, amount: showNau(paymentsTotalNau(request)), recipient: request.payments[0]?.recipient ?? '', others: request.payments.length - 1, message });
+        if (message) {
+          // Seen as it happened on Send, it is kept for Diagnostics but not raised again on Home.
+          const seen = window.location.pathname === '/send' && document.visibilityState === 'visible' && !lockedOut;
+          const again = { payments: request.payments.map((p) => ({ recipient: p.recipient, amount: p.amount })), fee: request.fee, note };
+          noteSendFailure(accountId, { at: Date.now(), accountId, amount: showNau(paymentsTotalNau(request)), recipient: request.payments[0]?.recipient ?? '', others: request.payments.length - 1, message, again, ...(seen ? { seen } : {}) });
+        }
         if (message && window.location.pathname !== '/send' && document.visibilityState === 'visible') notifications.show({ color: 'red', title: 'Not sent', message: notSentReason(message), autoClose: 10_000 });
         throw e;
       } finally {

@@ -54,7 +54,7 @@ export function DeviceDetails({ report = false }: { report?: boolean }) {
                 : 'Not synced yet',
           state: sync?.phase === 'error' ? 'warn' : lastSyncedAt ? 'ok' : undefined,
         },
-        { label: 'Last send that failed', value: failedSend ? `${formatDateTime(failedSend.at)}: ${failedSend.message}` : 'None since the wallet was unlocked' },
+        { label: 'Last send that failed', value: failedSend ? `${formatDateTime(failedSend.at)}: ${failedSend.message}` : 'None noted' },
       ]
     : [];
   const [copied, copy] = useCopied();

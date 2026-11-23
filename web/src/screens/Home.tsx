@@ -898,7 +898,8 @@ export function Home() {
           keeps the first screen: one about a send at a time, then the install offer. */}
       {/* How the last send that reached the node ended, until it confirms or is dismissed: a send that
           finished while the app was locked still says so here. */}
-      {lastSend && lastSend.accountId === account?.id && !(failure && failure.accountId === account.id && failure.at > lastSend.at) && (
+      {/* A send that is not going through has its own notice below, in place of this one. */}
+      {lastSend && lastSend.accountId === account?.id && !(failure && failure.accountId === account.id && failure.at > lastSend.at) && stuck?.txid !== lastSend.txid && (
         (() => {
           const c = contactFor(lastSend.recipient.toLowerCase());
           // A name is set apart from the text around it, so one written right to left cannot reorder the sentence.
@@ -945,20 +946,22 @@ export function Home() {
       )}
       {/* A group, not an alert: the toast announced it when it happened, and
           an alert here would be announced again at every visit to Home. */}
-      {failure && failure.accountId === account?.id && !(lastSend && lastSend.accountId === account.id && lastSend.at >= failure.at) && (
-        <ErrorLine title="Not sent" onClose={dismissFailure} role="group">
+      {failure && failure.accountId === account?.id && !failure.seen && !(lastSend && lastSend.accountId === account.id && lastSend.at >= failure.at) && (
+        // Dated, since it stays until dismissed. A node that did not answer
+        // then, and has answered a sync since, is said in the past.
+        <ErrorLine title={`Not sent ${whenInSentence(failure.at)}`} onClose={dismissFailure} role="group">
           <Text size="sm">
             <Spoken text={hidden ? '••••' : failure.amount} /> NPT to <bdi>{contactFor(failure.recipient.toLowerCase())?.name ?? abbreviateAddress(failure.recipient)}</bdi>
-            {failure.others ? ` and ${failure.others} more` : ''}. {notSentReason(failure.message)}
+            {failure.others ? ` and ${failure.others} more` : ''}. {NODE_DOWN.test(failure.message) && lastSyncedAt !== null && lastSyncedAt > failure.at ? 'Nothing left your wallet. The node was not answering then; it is answering again now.' : notSentReason(failure.message)}
           </Text>
-          {/* While the send is still known in full (not after a reload), Send can take it up again; a report is always offered. */}
+          {/* The form can be filled in again from what the note kept, or from the send in memory; a report is always offered. */}
           <Group gap="sm" mt={4}>
-            {sendJob?.ending === 'failed' && (
-              <UnstyledButton onClick={() => navigate('/send', { state: { refill: true } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
+            {(failure.again || sendJob?.ending === 'failed') && (
+              <UnstyledButton onClick={() => navigate('/send', { state: failure.again ? { again: failure.again } : { refill: true } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
                 Fill in the form again
               </UnstyledButton>
             )}
-            <UnstyledButton onClick={() => navigate('/settings/report', { state: { from: 'home' } })} c="var(--v-accent-text)" fz="sm" className={sendJob?.ending === 'failed' ? 'vault-tap-link' : 'vault-tap-link vault-tap-link-start'}>
+            <UnstyledButton onClick={() => navigate('/settings/report', { state: { from: 'home' } })} c="var(--v-accent-text)" fz="sm" className={failure.again || sendJob?.ending === 'failed' ? 'vault-tap-link' : 'vault-tap-link vault-tap-link-start'}>
               Report a problem
             </UnstyledButton>
           </Group>
@@ -1839,3 +1842,6 @@ function NoteEditor({ note, onSave }: { note: string | null; onSave: (text: stri
     </form>
   );
 }
+
+/** A send that failed because the node did not answer, rather than because it refused the send. */
+const NODE_DOWN = /not answering|did not answer|stopped answering|broke part way/i;

@@ -243,6 +243,17 @@ export interface SendFailure {
   recipient: string;
   others?: number;
   message: string;
+  /** What the form held, for filling it in again after a reload. Absent on notes from before it was kept. */
+  again?: SendAgain;
+  /** Seen on Send as it happened: Home does not raise it again. */
+  seen?: boolean;
+}
+
+/** A send's form as it was sent: its payments, fee and note to self. */
+export interface SendAgain {
+  payments: { recipient: string; amount: string }[];
+  fee: string;
+  note: string | null;
 }
 
 export interface LastProving {
