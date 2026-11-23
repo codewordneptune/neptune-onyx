@@ -1042,16 +1042,28 @@ export function Send() {
   // Nothing goes out without the review. Each link once: read, it is taken
   // off its history entry, so neither Back nor Send coming back after an
   // unlock fills in a request that may already be paid.
+  // A finished send's result gives way to it, so the request is not hidden
+  // behind a tick for another payment; one that comes while a send runs
+  // waits, and opens when that send's result is put away.
   const linkRead = useRef<string | null>(null);
-  useEffect(() => {
-    const link = arrival?.link;
-    if (!link || linkRead.current === location.key) return;
-    linkRead.current = location.key;
+  const [waitingLink, setWaitingLink] = useState<string | null>(null);
+  const openLink = (link: string) => {
     setStep('form');
     clearForm();
     applyText(link);
     setFormSaid('Filled in from the payment link.');
+  };
+  useEffect(() => {
+    const link = arrival?.link;
+    if (!link || linkRead.current === location.key) return;
+    linkRead.current = location.key;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    if (sendJob && !sendJob.done) {
+      setWaitingLink(link);
+      return;
+    }
+    if (sendJob?.done) dismissResult();
+    openLink(link);
     // The form's own helpers, as they are now; the arrival is what counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
@@ -1113,6 +1125,10 @@ export function Send() {
     if (sendJob?.ending === 'sent' || sendJob?.ending === 'unconfirmed') dismissLastSend();
     if (sendJob?.ending === 'failed') dismissSendFailure();
     dismissSendJob();
+    if (waitingLink) {
+      setWaitingLink(null);
+      openLink(waitingLink);
+    }
   };
   // A send that failed sent nothing: its form comes back on request, for
   // another try, through the review and the password again.
@@ -1233,6 +1249,7 @@ export function Send() {
                       ? 'Keep the app running until this finishes.'
                       : 'Keep the app open and in front until this finishes. Other screens are fine.'}
                 </Text>
+                {waitingLink && <Text size="sm">A payment request is waiting: it opens when this send ends.</Text>}
                 {(proving || stage === 'offline') && (
                   <UnstyledButton type="button" onClick={() => setConfirmStop(true)} disabled={stopping} c="var(--v-danger-text)" fw={600} className="vault-tap-link">
                     {stopping ? 'Stopping…' : 'Stop'}
@@ -1928,6 +1945,7 @@ export function Send() {
                 </Group>
               </ErrorLine>
             )}
+            {waitingLink && <Text size="sm">A payment request is waiting: it opens when you close this.</Text>}
           </div>
         )}
         <div className="sr-only" role="status">
