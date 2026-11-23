@@ -606,13 +606,17 @@ export function Home() {
   };
 
   // Search, as typed, against a row: who, its title, its note, its addresses
-  // and their contacts' names, and its amount unless amounts are hidden.
+  // and their contacts' names, and unless amounts are hidden its figure and,
+  // for a send, what it paid without the fee, in all and to each recipient.
   const sought = searching ? query.trim().toLowerCase() : '';
   const matches = (e: HistoryEntry) => {
     const r = e.record;
     const addresses = r.payments?.length ? r.payments.map((p) => p.recipient) : r.recipient ? [r.recipient] : [];
     const texts = [whoOf(e), stateTitleOf(e), noteOf(e), labelOf(r), ...addresses, ...addresses.map((a) => contactFor(a)?.name)];
-    if (!hidden) texts.push(formatNau(e.shownNau), showNau(e.shownNau));
+    if (!hidden) {
+      const paid = e.kind === 'received' ? [] : [r.amountNau, ...(r.payments ?? []).map((p) => p.amountNau)].map((n) => BigInt(n));
+      for (const nau of [e.shownNau, ...paid]) texts.push(formatNau(nau), showNau(nau));
+    }
     return texts.some((t) => t?.toLowerCase().includes(sought));
   };
   // The quick filters under the search field: a move to yourself is money out too, and waiting is anything a block has yet to confirm.
