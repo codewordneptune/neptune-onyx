@@ -329,6 +329,25 @@ export function assertSeedUnlock(seedUnlock: unknown): asserts seedUnlock is See
   if (salt < 16 || salt > 64 || wrapped.iv !== 12 || wrapped.ciphertext !== 48) throw new Error('This wallet data is malformed (seed phrase key).');
 }
 
+/**
+ * Whether `phrase` is the one this wrapping was made under: its key opens
+ * the wrapped content key, which an authenticated box allows for no other
+ * phrase. Nothing else is opened, and nothing is kept.
+ */
+export async function seedUnlockMatches(seedUnlock: SeedUnlock, phrase: string[]): Promise<boolean> {
+  assertSeedUnlock(seedUnlock);
+  const key = await seedUnlockKey(phrase, fromB64(seedUnlock.salt));
+  try {
+    const contentRaw = await aesDecrypt(await importAesKey(key, ['decrypt']), seedUnlock.wrappedContentKey);
+    contentRaw.fill(0);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    key.fill(0);
+  }
+}
+
 export class WrongPhraseError extends Error {
   constructor() {
     super('wrong seed phrase');

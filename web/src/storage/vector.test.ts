@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import type { SeedEnvelope, SeedUnlock } from './db';
-import { openSeed, openSeedWithSecret, openWithPhrase, WrongPhraseError, type DeriveKey } from './envelope';
+import { openSeed, openSeedWithSecret, openWithPhrase, seedUnlockMatches, WrongPhraseError, type DeriveKey } from './envelope';
 
 interface Vector {
   wrap_key: string;
@@ -48,5 +48,10 @@ describe('the shared envelope vector', () => {
     expect(await openSeedWithSecret(vector.envelope, vector.seed_unlock.wrappedContentKey, opened.secret)).toEqual(vector.phrase);
     const other = [vector.phrase[1], vector.phrase[0], ...vector.phrase.slice(2)];
     await expect(openWithPhrase(vector.envelope, vector.seed_unlock, other)).rejects.toBeInstanceOf(WrongPhraseError);
+  });
+
+  it('tells its own seed phrase from another, as a restore checks for a wallet already here', async () => {
+    expect(await seedUnlockMatches(vector.seed_unlock, vector.phrase)).toBe(true);
+    expect(await seedUnlockMatches(vector.seed_unlock, [vector.phrase[1], vector.phrase[0], ...vector.phrase.slice(2)])).toBe(false);
   });
 });

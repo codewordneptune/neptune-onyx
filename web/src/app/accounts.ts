@@ -12,7 +12,7 @@ const LAST_SEND = 'lastSend';
 const UNANSWERED_SENDS = 'unansweredSends';
 /** The private note that a send has started and not yet ended: found at an unlock, it is a send the app was closed during. */
 const SEND_IN_PROGRESS = 'sendInProgress';
-import { assertEnvelope, changePassword as reWrapSeed, checkSecret, DEFAULT_KDF, extractContentKey, isWeakerThanDefault, openBackup, openSeed, openSeedWithSecret, openWithPhrase, sealBackup, sealSeedKeepingKey, sealSeedUnlock, withNewPassword, wrapContentKey, type DeriveKey, type ExportFile } from '../storage/envelope';
+import { assertEnvelope, changePassword as reWrapSeed, checkSecret, DEFAULT_KDF, extractContentKey, isWeakerThanDefault, openBackup, openSeed, openSeedWithSecret, openWithPhrase, sealBackup, sealSeedKeepingKey, sealSeedUnlock, seedUnlockMatches, withNewPassword, wrapContentKey, type DeriveKey, type ExportFile } from '../storage/envelope';
 import { CHAIN_PARTS, ENGINE_PARTS, type ScanSettings, type WalletPart } from '../backend/types';
 import { EngineParts } from './engineParts';
 import type { PasskeyProvider } from './passkey';
@@ -40,6 +40,18 @@ export class NoSeedUnlockError extends Error {
   constructor() {
     super('This wallet was last unlocked by an older version of the app, so its seed phrase cannot unlock it here.');
     this.name = 'NoSeedUnlockError';
+  }
+}
+
+/**
+ * A restore of a wallet that is already on this device, on the same
+ * network: a second copy would list the same coins and keep its own
+ * contacts, notes and sends on hold apart from the first. Nothing was made.
+ */
+export class AlreadyHereError extends Error {
+  constructor(readonly account: AccountRecord) {
+    super(`This wallet is already on this device, as ${walletName(account)}.`);
+    this.name = 'AlreadyHereError';
   }
 }
 
@@ -627,6 +639,24 @@ export class AccountService {
   }
 
   /**
+   * The wallet on `network` that `phrase` is already the seed phrase of, or
+   * null. Each wallet's seed phrase wrapping (seedUnlock) is the test, so no
+   * wallet is unlocked; one without that wrapping yet cannot be found.
+   */
+  async findTwin(phrase: string[], network: Network): Promise<AccountRecord | null> {
+    for (const record of await this.twinCandidates(network)) {
+      if (await seedUnlockMatches(record.seedUnlock!, phrase)) return record;
+    }
+    return null;
+  }
+
+  /** The wallets on `network` a restored seed phrase can be compared with. */
+  private async twinCandidates(network: Network): Promise<AccountRecord[]> {
+    const all = await this.db.getAllFromIndex('accounts', 'byNetwork', network);
+    return all.filter((record) => record.seedUnlock !== undefined);
+  }
+
+  /**
    * Whether the seed phrase is this wallet's, before a new password is
    * asked for. Nothing stays open. Throws WrongPhraseError, or
    * NoSeedUnlockError for a wallet whose phrase cannot open it yet.
@@ -1047,6 +1077,14 @@ export class AccountService {
       .filter((c): c is { name: string; address: string } => typeof c === 'object' && c !== null && typeof (c as { name?: unknown }).name === 'string' && typeof (c as { address?: unknown }).address === 'string')
       .map((c) => ({ name: c.name.trim().slice(0, 80), address: c.address.trim().toLowerCase() }))
       .filter((c) => c.name !== '' && c.address.length <= 8000);
+
+    // Before any key is loaded: a wallet already open stays as it is.
+    const candidates = this.core.envelopeTwin ? await this.twinCandidates(network) : [];
+    if (candidates.length > 0) {
+      const twinId = await this.core.envelopeTwin!(envelope, password, candidates.map((r) => ({ id: r.id, seedUnlock: r.seedUnlock! })));
+      const twin = twinId === null ? undefined : candidates.find((r) => r.id === twinId);
+      if (twin) throw new AlreadyHereError(twin);
+    }
 
     const name = await this.nextName(network);
     const seedUnlock = await this.load(epoch, async () => {

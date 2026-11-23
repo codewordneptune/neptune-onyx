@@ -14,8 +14,9 @@
 //! content key is wrapped a second time under the passkey's secret, and
 //! that box is stored beside the envelope rather than in it. A third time,
 //! under a key from the seed phrase, lets the phrase set a new password
-//! (`SeedUnlock`); this side only makes that box, at an unlock, since the
-//! page opens it with the phrase it was typed into.
+//! (`SeedUnlock`); this side makes that box at an unlock, and tests a backup
+//! file's phrase against other wallets' boxes; the page opens it with the
+//! phrase it was typed into.
 //!
 //! Only the AES layering is written twice, once here and once in
 //! TypeScript. Argon2id is not: both sides call `vault_core::kdf`, one
@@ -244,6 +245,26 @@ pub fn seal_seed_unlock(phrase: &[String], content_key: &[u8]) -> Result<SeedUnl
     })
 }
 
+/// A wallet on the device, as a backup file's phrase is compared with it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TwinCandidate {
+    pub id: String,
+    pub seed_unlock: SeedUnlock,
+}
+
+/// Whether `phrase` is the one `unlock` was made under: its key opens the
+/// wrapped content key, which the authenticated box allows for no other.
+pub fn seed_unlock_matches(unlock: &SeedUnlock, phrase: &[String]) -> bool {
+    let Ok(salt) = BASE64.decode(&unlock.salt) else {
+        return false;
+    };
+    let Ok(key) = vault_core::kdf::seed_unlock_key(phrase, &salt) else {
+        return false;
+    };
+    open_box(key.as_slice(), &unlock.wrapped_content_key, "seed phrase key").is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +327,15 @@ mod tests {
         let mut other = v.phrase.clone();
         other.swap(0, 1);
         assert!(content_key_from_phrase(&v.seed_unlock, &other).is_err());
+    }
+
+    #[test]
+    fn only_its_own_phrase_matches_a_seed_unlock() {
+        let v = vector();
+        assert!(seed_unlock_matches(&v.seed_unlock, &v.phrase));
+        let mut other = v.phrase.clone();
+        other.swap(0, 1);
+        assert!(!seed_unlock_matches(&v.seed_unlock, &other));
     }
 
     #[test]

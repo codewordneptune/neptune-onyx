@@ -18,6 +18,7 @@ import { isCancellation } from '../app/passkey';
 import { NATIVE } from '../app/platform';
 import { byCreation, walletName, type AccountRecord } from '../storage/db';
 import { UnlockCancelledError } from '../app/accounts';
+import { PASSWORD_RESET_DONE } from '../app/words';
 import { WrongPasswordError, WrongPhraseError } from '../storage/envelope';
 import { NETWORK_LABELS } from '../util/network';
 
@@ -245,7 +246,7 @@ function ForgotPassword({ account, opened, onClose }: { account: AccountRecord; 
     try {
       await services.accounts.resetPassword(account.id, words, password);
       // Advice stays until closed; Settings, Backup says it too until a new file is saved.
-      notifications.show({ color: 'green', message: 'Password changed. An older backup file still opens with the old password, so export a new one if you keep one.', autoClose: false });
+      notifications.show({ color: 'green', message: PASSWORD_RESET_DONE, autoClose: false });
       close();
     } catch (e) {
       // Overtaken by a lock after the new password was set: it stays set, and the wallet locked.

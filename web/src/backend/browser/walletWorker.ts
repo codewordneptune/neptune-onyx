@@ -8,10 +8,10 @@
 // unlock. It reaches the page only when it has to be seen: once when a new
 // wallet's words are written down, and when the person asks to see them.
 
-import { openSeed, openSeedKeepingKey, openSeedWithSecretKeepingKey, sealSeedUnlock, WrongPasswordError, type DeriveKey } from '../../storage/envelope';
+import { openSeed, openSeedKeepingKey, openSeedWithSecretKeepingKey, sealSeedUnlock, seedUnlockMatches, WrongPasswordError, type DeriveKey } from '../../storage/envelope';
 import type { SeedEnvelope, SeedUnlock } from '../../storage/db';
 import { LogStore } from '../../storage/logStore';
-import type { LedgerOp, WalletPart } from '../types';
+import type { LedgerOp, TwinCandidate, WalletPart } from '../types';
 import { EngineHost } from './engineHost';
 
 // Served untransformed from the public dir, like the prover package.
@@ -130,6 +130,15 @@ async function handle(op: string, args: unknown[]): Promise<{ result: unknown; t
       } finally {
         secret.fill(0);
       }
+    }
+    case 'envelopeTwin': {
+      const [envelope, password, candidates] = args as [SeedEnvelope, string, TwinCandidate[]];
+      const derive: DeriveKey = (pw, salt, mKib, tCost, pCost) => m.derive_key(pw, salt, mKib, tCost, pCost);
+      const phrase = await openSeed(envelope, password, derive);
+      for (const candidate of candidates) {
+        if (await seedUnlockMatches(candidate.seedUnlock, phrase)) return { result: candidate.id };
+      }
+      return { result: null };
     }
     case 'storeOpen':
       return { result: await engine(m).open(args[0] as string) };

@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { confirmsSends, openVaultDb, type VaultDb } from '../storage/db';
 import type { HistoryRecord, SeedEnvelope } from '../storage/db';
-import { openSeed, openSeedKeepingKey, openSeedWithSecretKeepingKey, sealSeedUnlock, WrongPasswordError, WrongPhraseError } from '../storage/envelope';
-import type { WalletCore } from '../backend/types';
+import { openSeed, openSeedKeepingKey, openSeedWithSecretKeepingKey, sealSeedUnlock, seedUnlockMatches, WrongPasswordError, WrongPhraseError } from '../storage/envelope';
+import type { TwinCandidate, WalletCore } from '../backend/types';
 import { CHAIN_PARTS } from '../backend/types';
 import { chainView, testEngine } from '../backend/engineForTests';
-import { AccountService, clashingName, DEFAULT_LOCK_MS, lockTimeoutOf, nextWalletName, NoSeedUnlockError, UnlockCancelledError, WalletNameTakenError } from './accounts';
+import { AccountService, AlreadyHereError, clashingName, DEFAULT_LOCK_MS, lockTimeoutOf, nextWalletName, NoSeedUnlockError, UnlockCancelledError, WalletNameTakenError } from './accounts';
 import type { PasskeyProvider } from './passkey';
 import { readSendDetails } from './sendDetails';
 import { readReceivedNotes, writeReceivedNote } from './receivedNotes';
@@ -89,6 +89,15 @@ class FakeWorkerCore extends FakeCore {
   }
   async lock(): Promise<void> {
     throw new Error('a worker core is ended, never asked to forget');
+  }
+}
+
+/** A worker core that also tells which wallet a backup file's phrase already belongs to, as both real cores do. */
+class FakeTwinCore extends FakeWorkerCore {
+  async envelopeTwin(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]) {
+    const phrase = await openSeed(envelope, password, (pw, salt) => this.deriveKey(pw, salt));
+    for (const candidate of candidates) if (await seedUnlockMatches(candidate.seedUnlock, phrase)) return candidate.id;
+    return null;
   }
 }
 
@@ -525,6 +534,49 @@ describe('account service', () => {
     await service.lock();
     await service.resetPassword(restored.id, words, 'pw-three-long');
     expect(service.currentAccountId).toBe(restored.id);
+  });
+
+  it('a typed seed phrase finds the wallet it already belongs to, on that network only, without unlocking it', async () => {
+    db = await openVaultDb();
+    const core = new FakeWorkerCore();
+    const service = new AccountService(db, core as unknown as WalletCore, 5 * 60 * 1000);
+    const words = await service.generatePhrase();
+    const made = await service.createAccount(words, 'pw-one-long', 'regtest', 1);
+    await service.createAccount(['x0', ...Array.from({ length: 17 }, (_, i) => 'x' + (i + 1))], 'pw-two-long', 'regtest', 1);
+    await service.lock();
+
+    expect((await service.findTwin(words.map((w) => ` ${w.toUpperCase()} `), 'regtest'))?.id).toBe(made.id);
+    expect(service.currentAccountId).toBeNull();
+    expect(await service.findTwin(words, 'testnet')).toBeNull();
+    expect(await service.findTwin([words[1], words[0], ...words.slice(2)], 'regtest')).toBeNull();
+
+    // A wallet without the seed phrase wrapping yet cannot be told.
+    const { seedUnlock: _none, ...older } = (await db.get('accounts', made.id))!;
+    await db.put('accounts', older);
+    expect(await service.findTwin(words, 'regtest')).toBeNull();
+  });
+
+  it('a backup file of a wallet already here makes nothing, leaves the open wallet open, and names that wallet', async () => {
+    db = await openVaultDb();
+    const core = new FakeTwinCore();
+    const service = new AccountService(db, core as unknown as WalletCore, 5 * 60 * 1000);
+    const words = await service.generatePhrase();
+    const made = await service.createAccount(words, 'pw-one-long', 'regtest', 1);
+    const file = await service.exportFile(made.id, 'pw-one-long');
+    const other = await service.createAccount(['x0', ...Array.from({ length: 17 }, (_, i) => 'x' + (i + 1))], 'pw-two-long', 'regtest', 1);
+
+    const refused = await service.importFile(file, 'pw-one-long').catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(AlreadyHereError);
+    expect((refused as AlreadyHereError).account.id).toBe(made.id);
+    expect(await db.count('accounts')).toBe(2);
+    expect(service.currentAccountId).toBe(other.id);
+    expect(core.unlocked?.[0]).toBe('x0');
+
+    await expect(service.importFile(file, 'not-the-password')).rejects.toBeInstanceOf(WrongPasswordError);
+
+    // Once that wallet is gone, the same file restores it.
+    await service.deleteAccount(made.id);
+    expect((await service.importFile(file, 'pw-one-long')).network).toBe('regtest');
   });
 
   it('a lock that ends the worker mid-unlock reads as cancelled, not as a failure', async () => {

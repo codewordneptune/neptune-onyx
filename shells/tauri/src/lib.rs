@@ -14,7 +14,7 @@ use tauri_plugin_opener::OpenerExt;
 use tauri::webview::PageLoadEvent;
 use tauri::Manager;
 use tauri::State;
-use vault_bridge::envelope::{SealedBox, SeedEnvelope, SeedUnlock};
+use vault_bridge::envelope::{SealedBox, SeedEnvelope, SeedUnlock, TwinCandidate};
 use vault_bridge::{BridgeError, Prover, ProveEvent, ProveOutcome, SendPlan, Vault};
 
 /// What the app holds for as long as it is running: one wallet, one prover.
@@ -125,6 +125,16 @@ fn wallet_open_envelope(
     want_phrase: bool,
 ) -> Result<Option<Vec<String>>> {
     app.vault.open_envelope(&envelope, &password, want_phrase)
+}
+
+#[tauri::command]
+fn wallet_envelope_twin(
+    app: State<'_, App>,
+    envelope: SeedEnvelope,
+    password: String,
+    candidates: Vec<TwinCandidate>,
+) -> Result<Option<String>> {
+    app.vault.envelope_twin(&envelope, &password, &candidates)
 }
 
 #[tauri::command]
@@ -559,6 +569,7 @@ pub fn run() {
             wallet_unlock_envelope,
             wallet_unlock_envelope_with_secret,
             wallet_open_envelope,
+            wallet_envelope_twin,
             wallet_lock,
             wallet_is_unlocked,
             wallet_address,

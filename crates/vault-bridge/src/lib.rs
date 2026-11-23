@@ -332,6 +332,19 @@ impl Vault {
         }
         envelope::phrase_from_content_key(env, &content).map(Some)
     }
+
+    /// Which of `candidates` holds the same seed phrase as `env`, by its id.
+    /// Nothing is loaded, so a wallet already unlocked stays as it is.
+    pub fn envelope_twin(
+        &self,
+        env: &envelope::SeedEnvelope,
+        password: &str,
+        candidates: &[envelope::TwinCandidate],
+    ) -> Result<Option<String>> {
+        let phrase = zeroize::Zeroizing::new(envelope::open_seed(env, password)?);
+        Ok(candidates.iter().find(|c| envelope::seed_unlock_matches(&c.seed_unlock, &phrase)).map(|c| c.id.clone()))
+    }
+
     /// Drop the account, and the seed with it, and close its data.
     pub fn lock(&self) -> Result<()> {
         let mut guard = self.account.lock().map_err(|_| BridgeError::locked())?;

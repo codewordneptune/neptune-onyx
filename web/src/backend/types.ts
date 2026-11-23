@@ -28,6 +28,12 @@ export interface Weighed {
 
 /** Address kinds the app offers; names match the Rust serde names. */
 export type KeyKind = 'generation' | 'ec_hybrid' | 'viewing';
+
+/** A wallet on this device, as envelopeTwin compares a seed phrase with it: by its seed phrase's wrapping. */
+export interface TwinCandidate {
+  id: string;
+  seedUnlock: SeedUnlock;
+}
 export const KEY_KINDS: KeyKind[] = ['generation', 'ec_hybrid', 'viewing'];
 
 /** Next unused derivation index per key kind. */
@@ -294,6 +300,13 @@ export interface WalletCore {
   unlockEnvelopeWithSecret?(envelope: SeedEnvelope, wrapped: { iv: string; ciphertext: string }, secret: Uint8Array, network: string, seedUnlock?: boolean): Promise<SeedUnlock | null>;
   /** Check the password and, when `wantPhrase`, give the words back for showing. */
   openEnvelope?(envelope: SeedEnvelope, password: string, wantPhrase: boolean): Promise<string[] | null>;
+  /**
+   * Which of `candidates` holds the same seed phrase as `envelope`, by its
+   * id, or null. The envelope is opened with `password` and nothing is
+   * loaded, so a wallet already unlocked stays as it is. Throws
+   * WrongPasswordError. Optional: without it, no candidate is found.
+   */
+  envelopeTwin?(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]): Promise<string | null>;
   /** End the core's worker and everything in its memory. Optional: a core without it is asked to `lock`. */
   terminate?(): void;
   lock(): Promise<void>;

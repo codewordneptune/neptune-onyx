@@ -20,6 +20,7 @@ import type {
   SendPlan,
   SendRequest,
   StoredUtxo,
+  TwinCandidate,
   WalletCore,
 } from '../types';
 import { call, fromBase64, toBase64 } from './bridge';
@@ -139,6 +140,10 @@ export class NativeWalletClient implements WalletCore {
 
   openEnvelope(envelope: SeedEnvelope, password: string, wantPhrase: boolean): Promise<string[] | null> {
     return call('wallet_open_envelope', { envelope, password, wantPhrase });
+  }
+
+  envelopeTwin(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]): Promise<string | null> {
+    return call('wallet_envelope_twin', { envelope, password, candidates });
   }
 
   /**

@@ -78,6 +78,9 @@ export const INSTALL_BENEFITS = 'An installed app keeps its storage, works full 
 /** Beside a control that waits while a send runs. */
 export const NOT_DURING_SEND = 'Not while a send is running.';
 
+/** After a forgotten password is replaced with the seed phrase's help. */
+export const PASSWORD_RESET_DONE = 'Password changed. An older backup file still opens with the old password, so export a new one if you keep one.';
+
 /** What the node learns from a fast restore or rescan, in every line that offers one. */
 export const FAST_LEARNS = 'The node learns which payments are yours, including later ones to these addresses, but not the amounts.';
 

@@ -6,7 +6,7 @@ import { IconChevronLeft, IconChevronRight, IconCode, IconEye, IconFileUpload, I
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { WALLET_NAME_MAX, WalletNameTakenError } from '../app/accounts';
+import { AlreadyHereError, UnlockCancelledError, WALLET_NAME_MAX, WalletNameTakenError } from '../app/accounts';
 import { showBlock, useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
 import { nodeFor } from '../app/services';
@@ -20,16 +20,16 @@ import { installState } from '../app/install';
 import { StartBlockPicker, type StartLookup } from '../components/StartBlockPicker';
 import { MethodChoice } from '../components/MethodChoice';
 import { CopyWords, WordGrid } from '../components/WordGrid';
-import { CLIPBOARD_RISK, FAST_LEARNS, FAST_SCAN, MONTH_WHY } from '../app/words';
+import { CLIPBOARD_RISK, FAST_LEARNS, FAST_SCAN, MONTH_WHY, PASSWORD_RESET_DONE } from '../app/words';
 import { NETWORK_LABELS, NETWORK_OPTIONS } from '../util/network';
 import type { NodeClient } from '../node/rpc';
-import type { Network } from '../storage/db';
+import { walletName, type AccountRecord, type Network } from '../storage/db';
 import { notifications } from '@mantine/notifications';
 import { MAX_BACKUP_BYTES, parseBackupFile, WrongPasswordError } from '../storage/envelope';
 import { Spoken } from '../components/Spoken';
 import { PasswordField } from '../components/PasswordField';
 
-type Step = 'welcome' | 'existing' | 'show' | 'confirm' | 'password' | 'import' | 'file';
+type Step = 'welcome' | 'existing' | 'show' | 'confirm' | 'password' | 'import' | 'file' | 'twin' | 'twinPassword';
 
 /** Change is gone once pressed: the focus goes to the choice now made, in the card it was in. */
 function openChoice(e: MouseEvent<HTMLElement>, open: () => void) {
@@ -70,7 +70,7 @@ function dropLegacyDraft() {
 }
 
 export function Onboarding() {
-  const { services, account, setAccount, switchNetwork, adoptNetwork, pauseSync, network: currentNetwork } = useApp();
+  const { services, account, setAccount, switchNetwork, switchAccount, adoptNetwork, pauseSync, network: currentNetwork } = useApp();
   const navigate = useNavigate();
   // Adding a wallet next to an existing one: same steps, a way back to it.
   const location = useLocation();
@@ -112,6 +112,8 @@ export function Onboarding() {
   const [fast, setFast] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A restore that turned out to be a wallet already here, found before anything was made, and whether a file led to it.
+  const [twin, setTwin] = useState<{ account: AccountRecord; viaFile: boolean } | null>(null);
   // Networks other than the app's that have a wallet on this device: after
   // a switch to an empty network, the way back.
   const [elsewhere, setElsewhere] = useState<Network[]>([]);
@@ -302,10 +304,47 @@ export function Onboarding() {
       }
       navigate('/');
     } catch (e) {
-      setError(e instanceof WrongPasswordError ? 'Wrong password. Use the password the backup file was exported with.' : errorText(e));
+      if (e instanceof AlreadyHereError) {
+        setTwin({ account: e.account, viaFile: true });
+        setStep('twin');
+      } else setError(e instanceof WrongPasswordError ? 'Wrong password. Use the password the backup file was exported with.' : errorText(e));
     } finally {
       setBusy(false);
     }
+  };
+
+  // The wallet a restore turned out to be: opened, rather than copied.
+  const openTwin = async () => {
+    if (!twin) return;
+    setPhrase([]);
+    navigate('/');
+    if (services.accounts.currentAccountId !== twin.account.id) await switchAccount(twin.account.id);
+  };
+
+  // A forgotten password, set anew with the seed phrase just typed; the wallet keeps its contacts, notes and History.
+  const resetTwin = async (password: string) => {
+    if (!twin) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await pauseSync();
+      await services.accounts.resetPassword(twin.account.id, phrase, password);
+      notifications.show({ color: 'green', message: PASSWORD_RESET_DONE, autoClose: false });
+    } catch (e) {
+      // Overtaken by a lock after the new password was set: it stays set, and the wallet locked.
+      if (!(e instanceof UnlockCancelledError)) {
+        setError(errorText(e));
+        setBusy(false);
+        return;
+      }
+      notifications.show({ color: 'green', message: 'Password changed. Unlock with the new one.', autoClose: 10_000 });
+    }
+    setPhrase([]);
+    await services.updateSettings({ currentAccountId: twin.account.id, network: twin.account.network });
+    setAccount((await services.db.get('accounts', twin.account.id)) ?? twin.account);
+    if (twin.account.network !== currentNetwork) adoptNetwork(twin.account.network);
+    setBusy(false);
+    navigate('/');
   };
 
   const interruptedNotice = interrupted && (
@@ -603,16 +642,43 @@ export function Onboarding() {
           network={network}
           initialText={imported ? phrase.join(' ') : ''}
           checkPhrase={(words) => services.core.phraseProblem(words)}
-          onPhrase={(words) => {
+          findTwin={(words) => services.accounts.findTwin(words, network)}
+          onPhrase={(words, already) => {
             setPhrase(words);
             setImported(true);
-            setStep('password');
+            if (already) {
+              setTwin({ account: already, viaFile: false });
+              setStep('twin');
+            } else setStep('password');
           }}
           onBack={() => setStep('existing')}
         />
       )}
 
       {step === 'file' && <FileStep busy={busy} error={error} onFile={importFile} onBack={() => setStep('existing')} onPicking={() => services.accounts.holdBackgroundLock()} />}
+
+      {step === 'twin' && twin && (
+        <TwinStep
+          twin={twin.account}
+          viaFile={twin.viaFile}
+          open={services.accounts.currentAccountId === twin.account.id}
+          onOpen={() => void openTwin()}
+          onNewPassword={() => setStep('twinPassword')}
+          onBack={() => setStep(twin.viaFile ? 'file' : 'import')}
+        />
+      )}
+
+      {step === 'twinPassword' && twin && (
+        <PasswordStep
+          busy={busy}
+          error={error}
+          onSubmit={(password) => void resetTwin(password)}
+          actionLabel="Set password and open"
+          onBack={() => setStep('twin')}
+          title={`A new password for ${walletName(twin.account)}`}
+          lead="The seed phrase you typed proves the wallet is yours. Its contacts, notes and History stay as they are."
+        />
+      )}
     </Stack>
   );
 }
@@ -706,6 +772,43 @@ function FileStep({ busy, error, onFile, onBack, onPicking }: { busy: boolean; e
 }
 
 /**
+ * A restore of a wallet that is already on this device: nothing was made,
+ * and the way on is that wallet, not a second copy of it.
+ */
+function TwinStep({ twin, viaFile, open, onOpen, onNewPassword, onBack }: { twin: AccountRecord; viaFile: boolean; open: boolean; onOpen: () => void; onNewPassword: () => void; onBack: () => void }) {
+  const name = walletName(twin);
+  const where = twin.network === 'main' ? '' : ` on ${NETWORK_LABELS[twin.network]}`;
+  return (
+    <Paper>
+      <Stack>
+        <StepTop onBack={onBack} />
+        <Title order={2} tabIndex={-1} className="vault-step-title">
+          This wallet is already here
+        </Title>
+        <Text size="sm">
+          {viaFile ? 'The file and its password work, and it belongs to ' : 'This seed phrase belongs to '}
+          <b>
+            <bdi>{name}</bdi>
+          </b>
+          {where}, {open ? 'the wallet open now.' : 'a wallet already on this device.'} Restoring it again would make a second copy that lists the same coins, with contacts and notes of its own.
+        </Text>
+        <Button onClick={onOpen}>{open ? `Go to ${name}` : `Open ${name}`}</Button>
+        {!open && !viaFile && (
+          <Button variant="light" onClick={onNewPassword}>
+            Forgot its password? Set a new one
+          </Button>
+        )}
+        {viaFile && (
+          <Text size="sm" c="dimmed">
+            To replace <bdi>{name}</bdi> with this file, remove it in Settings first, then restore the file.
+          </Text>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/**
  * The top of a setup step: the way back, as a Settings page has it, and how
  * far along the step is, for a screen reader in the title under it.
  */
@@ -752,13 +855,17 @@ function PasswordStep({
   defaultName,
   nameError,
   onNameEdit,
+  title = 'Choose a password',
+  lead = 'You will use it to unlock this wallet. If you forget it, your seed phrase can set a new one.',
 }: {
   busy: boolean;
   error: string | null;
   onSubmit: (password: string, name: string) => void;
-  stepLabel: string;
+  stepLabel?: string;
   actionLabel: string;
   onBack: () => void;
+  title?: string;
+  lead?: string;
   /** When adding a wallet beside others: the name it gets if none is typed, and the field to type one. */
   defaultName?: string | null;
   nameError?: string | null;
@@ -774,11 +881,11 @@ function PasswordStep({
       <Stack>
         <StepTop count={stepLabel} onBack={onBack} disabled={busy} />
         <Title order={2} tabIndex={-1} className="vault-step-title">
-          <span className="sr-only">{stepLabel}: </span>
-          Choose a password
+          {stepLabel && <span className="sr-only">{stepLabel}: </span>}
+          {title}
         </Title>
         <Text size="sm" c="dimmed">
-          You will use it to unlock this wallet. If you forget it, your seed phrase can set a new one.
+          {lead}
         </Text>
         {/* A second wallet is told apart by its name; the first needs none yet. */}
         {defaultName !== undefined && (
@@ -821,6 +928,7 @@ function ImportStep({
   network,
   initialText,
   checkPhrase,
+  findTwin,
   onPhrase,
   onBack,
 }: {
@@ -840,7 +948,9 @@ function ImportStep({
   initialText: string;
   /** Why the words cannot be a phrase, or null; asked before the step advances. */
   checkPhrase: (words: string[]) => Promise<string | null>;
-  onPhrase: (words: string[]) => void;
+  /** The wallet on this device the words already belong to, or null. */
+  findTwin: (words: string[]) => Promise<AccountRecord | null>;
+  onPhrase: (words: string[], already: AccountRecord | null) => void;
   onBack: () => void;
 }) {
   const [text, setText] = useState(initialText);
@@ -873,6 +983,12 @@ function ImportStep({
         setPhraseError(problem);
         return;
       }
+      // A wallet already here needs no start date: it is opened, not restored.
+      const already = await findTwin(words);
+      if (already) {
+        onPhrase(words, already);
+        return;
+      }
       if (!fast && when === 'month') {
         try {
           const tip = await node().probe();
@@ -884,7 +1000,7 @@ function ImportStep({
           // Node unreachable: the sync clamps the height on first contact.
         }
       }
-      onPhrase(words);
+      onPhrase(words, null);
     } catch (e) {
       setPhraseError(errorText(e));
     } finally {
