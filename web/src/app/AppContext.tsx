@@ -36,6 +36,8 @@ export interface SendJob {
    * out; or failed with nothing sent.
    */
   ending: 'sent' | 'unconfirmed' | 'stopped' | 'failed' | null;
+  /** A send handed over without an answer: its id, by which Send follows its row. */
+  txid?: string;
 }
 
 export interface Balance {
@@ -352,8 +354,12 @@ export function AppProvider({ services, children }: { services: Services; childr
         }
       }
       const row = sent ? rows.find((h) => h.kind === 'sent' && h.txid === sent?.txid) : undefined;
-      if (sent && row && row.status !== 'pending' && !sending.current) {
-        // Settled. A send that failed without the person giving up on it
+      if (sent && row && row.status === 'confirmed' && sent.state !== 'confirmed' && !sending.current) {
+        // A block took it: the note says so, once, until dismissed.
+        sent = { ...sent, state: 'confirmed' };
+        await services.accounts.setLastSend(accountId, sent);
+      } else if (sent && row && row.status !== 'pending' && row.status !== 'confirmed' && !sending.current) {
+        // Settled without a block. A send that failed without the person giving up on it
         // did not go through: after "Sent", that is news, so it becomes the
         // note about a send that did not go through, in the engine's words
         // for why (its coins went in another transaction). One that expired
@@ -399,12 +405,6 @@ export function AppProvider({ services, children }: { services: Services; childr
     setLastSend(sent);
     // Unlocked from start to end, or the read is not the wallet's history.
     setLoadedFor(unlockedAtStart && services.accounts.currentAccountId === accountId ? accountId : null);
-    // A finished send whose row has confirmed no longer needs its notice.
-    setSendJob((job) => {
-      if (!job?.done || !job.outcome) return job;
-      const row = rows.find((h) => h.kind === 'sent' && h.txid === job.outcome?.txid);
-      return row && row.status === 'confirmed' ? null : job;
-    });
   }, [services, accountId]);
 
   // The note about a failed send: shown on Home until dismissed, and kept in
@@ -537,7 +537,7 @@ export function AppProvider({ services, children }: { services: Services; childr
         // no failure. The pending row is in History with its coins held, and
         // the note says to wait, until the row settles.
         if (e instanceof SendUnconfirmedError) {
-          setSendJob((job) => (job ? { ...job, done: true, error: e.message, ending: 'unconfirmed' } : job));
+          setSendJob((job) => (job ? { ...job, done: true, error: e.message, ending: 'unconfirmed', txid: e.txid } : job));
           noteSendFailure(accountId, null);
           clearSendDraft(accountId);
           // Always noted: until the row settles, it says not to send again.

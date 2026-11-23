@@ -4,7 +4,7 @@ import { ActionIcon, Button, Group, Menu, Paper, Select, Stack, Text, TextInput,
 import { useReducedMotion } from '@mantine/hooks';
 import { IconAlertCircle, IconArrowDownLeft, IconArrowUpRight, IconArrowsExchange, IconCheck, IconChevronRight, IconCircle, IconCircleCheck, IconCircleDot, IconClockPause, IconCopy, IconExternalLink, IconEye, IconEyeOff, IconHourglass, IconInfoCircle, IconRefresh, IconSearch, IconDownload, IconTable, IconWifiOff, IconX } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
 import { formatNau, NAU_PER_COIN, showBlock, showNau, useApp } from '../app/AppContext';
@@ -212,6 +212,15 @@ export function Home() {
 
   // Giving up on a pending send frees its reserved coins; confirmed first.
   const [givingUp, setGivingUp] = useState<HistoryRecord | null>(null);
+  // Send's "Give up on this send" lands here, naming the send.
+  const location = useLocation();
+  const giveUpAsked = (location.state as { giveUp?: string } | null)?.giveUp;
+  useEffect(() => {
+    if (!giveUpAsked || !loaded) return;
+    const row = history.find((h) => h.kind === 'sent' && h.txid === giveUpAsked);
+    if (row) setGivingUp(row);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [giveUpAsked, loaded, history, navigate, location.pathname]);
   const [giveUpBusy, setGiveUpBusy] = useState(false);
   // A give-up that failed is said in its dialog, which stays open for another try.
   const [giveUpError, setGiveUpError] = useState<string | null>(null);
@@ -935,6 +944,20 @@ export function Home() {
               onClose={dismiss}
               onGiveUp={row ? () => setGivingUp(row) : undefined}
             />
+          ) : lastSend.state === 'confirmed' ? (
+            <Done title="Confirmed" onClose={dismiss} closeLabel="Dismiss" role={undefined}>
+              <span>
+                <Spoken text={amount(BigInt(lastSend.amountNau))} /> NPT to {who}
+                {row?.height != null ? (
+                  <>
+                    {' '}
+                    is in block <Spoken text={showBlock(row.height)} />.
+                  </>
+                ) : (
+                  ' is in a block.'
+                )}
+              </span>
+            </Done>
           ) : (
             <Info title={SENT_WAITING} onClose={dismiss} closeLabel="Dismiss">
               <span>

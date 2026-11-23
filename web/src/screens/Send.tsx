@@ -10,7 +10,7 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
-import { formatNau, NAU_PER_COIN, showNau, useApp } from '../app/AppContext';
+import { formatNau, NAU_PER_COIN, showBlock, showNau, useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
 import { clearSendDraft, keepSendDraft, sendDraft, type ExtraPayee, type SendDraft } from '../app/sendDraft';
 import { useGlide } from '../app/glide';
@@ -28,8 +28,8 @@ import { Amount } from '../components/Amount';
 import { Avatar } from '../components/Avatar';
 import { Spoken } from '../components/Spoken';
 import { ChoiceField } from '../components/ChoiceField';
-import { Caution, ErrorLine, headingNear, Info, WarnLine } from '../components/Notice';
-import { notSentReason, PREPARING_SEND, PROVING_IS, sendStageText } from '../app/words';
+import { Caution, Done, ErrorLine, headingNear, Info, WarnLine } from '../components/Notice';
+import { notSentReason, PREPARING_SEND, PROVING_IS, SENDING_UNTIL_CONFIRMED, SENT_WAITING, sendStageText } from '../app/words';
 import { UnansweredSend } from '../components/UnansweredSend';
 import { usePendingSends } from '../app/pending';
 import { QrScanner } from '../components/QrScanner';
@@ -294,10 +294,12 @@ interface Reviewed {
 }
 
 export function Send() {
-  const { services, account, balance, utxos, history, online, sync, syncNow, sendJob, screenAwake, startSend, cancelSend, dismissSendJob, dismissLastSend, dismissSendFailure, lastSend, unanswered } = useApp();
+  const { services, account, balance, utxos, history, online, sync, syncNow, sendJob, screenAwake, startSend, cancelSend, dismissSendJob, dismissLastSend, dismissSendFailure, unanswered } = useApp();
+  // The last send's row, which its result here follows: a send the node took, or one that got no answer.
+  const sentRow = sendJob?.ending === 'sent' && sendJob.outcome ? history.find((h) => h.kind === 'sent' && h.txid === sendJob.outcome?.txid) : undefined;
+  const jobRow = sendJob?.ending === 'unconfirmed' && sendJob.txid ? history.find((h) => h.kind === 'sent' && h.txid === sendJob.txid) : undefined;
   // A send that got no answer, once the node has been asked and does not have it: when that was.
-  const unansweredRow = lastSend?.state === 'unconfirmed' ? history.find((h) => h.kind === 'sent' && h.txid === lastSend.txid) : undefined;
-  const unansweredCheckedAt = unansweredRow && unansweredRow.status === 'pending' && handOver(unansweredRow, unanswered) === 'absent' ? (unansweredRow.mempoolCheckedAt ?? null) : null;
+  const unansweredCheckedAt = jobRow && jobRow.status === 'pending' && handOver(jobRow, unanswered) === 'absent' ? (jobRow.mempoolCheckedAt ?? null) : null;
   // Whether an address is this wallet's own, so a send to it says "yourself".
   const { isOwn } = usePendingSends();
   // Amounts hidden on Home stay hidden here, the review and its errors included.
@@ -1848,7 +1850,7 @@ export function Send() {
                   <Text size="sm" c="dimmed">
                     Fee <Spoken text={hidden ? '••••' : showNau(BigInt(sendJob.request.fee_nau ?? '0'))} /> NPT
                   </Text>
-                  <SendProgressSteps stage="done" />
+                  <SendProgressSteps stage="done" inBlock={sentRow?.status === 'confirmed' ? sentRow.height : null} />
                 </div>
                 <div className="vault-sent-foot">
                   {lastRecipient && !savedName && (
@@ -1874,7 +1876,22 @@ export function Send() {
                 </div>
               </div>
             )}
-            {sendJob.ending === 'unconfirmed' && (
+            {/* A send with no answer follows its row, as Home's notice does: taken by the node, then in a block. */}
+            {sendJob.ending === 'unconfirmed' && jobRow?.status === 'confirmed' && (
+              <Done title="Confirmed" onClose={dismissResult} closeLabel="Dismiss" role={undefined}>
+                <span>
+                  <Spoken text={hidden ? '••••' : showNau(paymentsTotalNau(sendJob.request))} /> NPT to <bdi>{whoOf(sendJob.request)}</bdi> is in {jobRow.height !== null ? <>block <Spoken text={showBlock(jobRow.height)} /></> : 'a block'}.
+                </span>
+              </Done>
+            )}
+            {sendJob.ending === 'unconfirmed' && jobRow?.status === 'pending' && jobRow.mempoolSeenAt && (
+              <Info title={SENT_WAITING} onClose={dismissResult} closeLabel="Dismiss">
+                <span>
+                  <Spoken text={hidden ? '••••' : showNau(paymentsTotalNau(sendJob.request))} /> NPT to <bdi>{whoOf(sendJob.request)}</bdi>, plus a <Spoken text={hidden ? '••••' : showNau(BigInt(sendJob.request.fee_nau ?? '0'))} /> NPT fee. {SENDING_UNTIL_CONFIRMED}
+                </span>
+              </Info>
+            )}
+            {sendJob.ending === 'unconfirmed' && !(jobRow?.status === 'confirmed' || (jobRow?.status === 'pending' && jobRow.mempoolSeenAt)) && (
               <UnansweredSend
                 what={
                   <>
@@ -1883,6 +1900,7 @@ export function Send() {
                 }
                 checkedAt={unansweredCheckedAt}
                 onClose={dismissResult}
+                onGiveUp={jobRow ? () => navigate('/', { state: { giveUp: jobRow.txid } }) : undefined}
               >
                 <span>
                   <UnstyledButton onClick={() => navigate('/')} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
@@ -2043,13 +2061,13 @@ function SendRing({ progress = null, done = false, children }: { progress?: numb
  * Done steps say what was done, as the details sheet on Home does once the
  * node has the send; the one under way says what is happening.
  */
-function SendProgressSteps({ stage, percent = null }: { stage: SendStage; percent?: number | null }) {
-  const at = stage === 'planning' || stage === 'membership-proofs' || stage === 'building' ? 0 : stage === 'proving' ? 1 : stage === 'confirming' || stage === 'offline' || stage === 'submitting' ? 2 : 3;
-  const steps: { done: string; now: string; when?: string }[] = [
+function SendProgressSteps({ stage, percent = null, inBlock = null }: { stage: SendStage; percent?: number | null; inBlock?: number | null }) {
+  const at = inBlock !== null ? 4 : stage === 'planning' || stage === 'membership-proofs' || stage === 'building' ? 0 : stage === 'proving' ? 1 : stage === 'confirming' || stage === 'offline' || stage === 'submitting' ? 2 : 3;
+  const steps: { done: string; now: string; when?: string; doneWhen?: string }[] = [
     { done: 'Coins chosen and checked', now: sendStageText(stage, true) },
     { done: 'Signed and proved', now: 'Proving', when: percent !== null ? `${percent} %` : undefined },
     { done: 'Taken by the node', now: stage === 'offline' ? sendStageText(stage) : 'Handing it to the node' },
-    { done: 'In a block', now: 'In a block', when: at === 3 ? 'usually within an hour' : 'within an hour' },
+    { done: 'In a block', now: 'In a block', when: at === 3 ? 'usually within an hour' : 'within an hour', doneWhen: inBlock !== null ? `block ${showBlock(inBlock)}` : undefined },
   ];
   return (
     <ol className="vault-steps vault-send-steps">
@@ -2061,6 +2079,7 @@ function SendProgressSteps({ stage, percent = null }: { stage: SendStage; percen
               {s.done}
               <span className="sr-only">, done</span>
             </span>
+            {s.doneWhen && <span className="vault-step-when">{s.doneWhen}</span>}
           </li>
         ) : (
           <li key={i} className={i === at ? 'now' : 'todo'} aria-current={i === at ? 'step' : undefined}>

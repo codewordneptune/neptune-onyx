@@ -188,8 +188,8 @@ export interface LastSend {
   /** The first recipient; `others` counts the rest. */
   recipient: string;
   others: number;
-  /** 'submitted': the node took it. 'unconfirmed': handed over, no answer. */
-  state: 'submitted' | 'unconfirmed';
+  /** 'submitted': the node took it. 'unconfirmed': handed over, no answer. 'confirmed': a block took it, said once until dismissed. */
+  state: 'submitted' | 'unconfirmed' | 'confirmed';
 }
 
 /**
