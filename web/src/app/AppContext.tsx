@@ -245,6 +245,9 @@ export function AppProvider({ services, children }: { services: Services; childr
   // Depends on the account id, not the object: refresh replaces the object,
   // and depending on it would re-trigger refresh forever.
   const accountId = account?.id ?? null;
+  // The wallet on screen: a read begun for another one, overtaken by a switch, leaves the screen alone.
+  const shownId = useRef(accountId);
+  shownId.current = accountId;
   // Loaded means read with the wallet unlocked. A locked wallet reads as
   // empty, which is not its history: a screen that keeps what was already
   // there when it opened (Receive's notes on payments arriving) would take
@@ -286,9 +289,10 @@ export function AppProvider({ services, children }: { services: Services; childr
       coins = await services.db.getAllFromIndex('utxos', 'byAccount', accountId);
       rows = await services.db.getAllFromIndex('history', 'byAccount', accountId);
     }
+    if (shownId.current !== accountId) return;
     if (fresh) {
       const next = fresh;
-      setAccount((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      setAccount((prev) => (prev?.id !== next.id || JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     }
     setUtxos(coins);
     rows.sort((a, b) => b.timestampMs - a.timestampMs);
@@ -389,6 +393,7 @@ export function AppProvider({ services, children }: { services: Services; childr
     } catch {
       // Locked, as above.
     }
+    if (shownId.current !== accountId) return;
     setUnanswered(noAnswer);
     setSendFailure(failure);
     setLastSend(sent);
