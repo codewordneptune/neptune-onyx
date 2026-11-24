@@ -1148,6 +1148,18 @@ describe('account service', () => {
     expect(imported.address0).toBeUndefined();
     expect(imported.backupConfirmed).toBe(true);
   });
+
+  it('a backup file brings back the wallet name, unless another wallet on its network has it', async () => {
+    const { service } = await setup();
+    const created = await service.createAccount(await service.generatePhrase(), 'pw', 'regtest', 1);
+    await service.rename(created.id, 'Savings');
+    const file = await service.exportFile(created.id, 'pw');
+    // The name is in the encrypted part only.
+    expect(JSON.stringify(file)).not.toContain('Savings');
+    await service.deleteAccount(created.id);
+    expect((await service.importFile(file, 'pw')).name).toBe('Savings');
+    expect((await service.importFile(file, 'pw')).name).toBe('Wallet 1');
+  });
 });
 
 describe('wallet names', () => {

@@ -662,7 +662,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
             </SettingItem>
             <SettingItem name="Backup file">
               <Text size="sm" c="dimmed">
-                {lastBackup ? `Saved ${lastBackup}.` : 'None saved yet.'} Also brings back contacts, address names, who each send paid with its note, and your notes on payments received.
+                {lastBackup ? `Saved ${lastBackup}.` : 'None saved yet.'} Also brings back the wallet&apos;s name, contacts, address names, who each send paid with its note, and your notes on payments received.
               </Text>
               {/* After a password change the saved file still opens with the old password, until a new one is saved. */}
               {account?.lastBackupAt && passwordChangedAt !== null && passwordChangedAt > account.lastBackupAt && (
@@ -720,7 +720,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
                 }}
               >
                 <Stack>
-                  <Text size="sm">The file restores this wallet, its contacts, its address names, who each send paid with its note, and your notes on payments received. It is encrypted with this password, which you will need to open it, and any change to it is detected. Keep it somewhere safe.</Text>
+                  <Text size="sm">The file restores this wallet, its name, its contacts, its address names, who each send paid with its note, and your notes on payments received. It is encrypted with this password, which you will need to open it, and any change to it is detected. Keep it somewhere safe.</Text>
                   <PasswordField label="Password" value={exportPassword} onChange={(e) => setExportPassword(e.currentTarget.value)} error={exportPasswordError} errorProps={{ role: 'alert' }} autoComplete="current-password" data-autofocus />
                   <Group grow>
                     <Button variant="default" onClick={() => setExportAsking(false)}>

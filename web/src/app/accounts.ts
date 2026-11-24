@@ -985,7 +985,7 @@ export class AccountService {
     return sealBackup(
       { network: record.network, birthdayHeight: scan?.birthdayHeight ?? record.birthdayHeight, exportedAt: Date.now() },
       record.envelope,
-      { contacts: contacts.map((c) => ({ name: c.name, address: c.address })), ...(Object.keys(labels).length > 0 ? { labels } : {}), ...(given.length > 0 ? { given } : {}), ...(sends.length > 0 ? { sends } : {}), ...(Object.keys(receivedNotes).length > 0 ? { receivedNotes } : {}), ...(Object.keys(sentNotes).length > 0 ? { sentNotes } : {}) },
+      { contacts: contacts.map((c) => ({ name: c.name, address: c.address })), ...(record.name ? { name: record.name } : {}), ...(Object.keys(labels).length > 0 ? { labels } : {}), ...(given.length > 0 ? { given } : {}), ...(sends.length > 0 ? { sends } : {}), ...(Object.keys(receivedNotes).length > 0 ? { receivedNotes } : {}), ...(Object.keys(sentNotes).length > 0 ? { sentNotes } : {}) },
       password,
       this.derive,
     );
@@ -1059,9 +1059,11 @@ export class AccountService {
     let sends: SendDetails[] = [];
     let receivedNotes: ReceivedNotes = {};
     let sentNotes: SentNotes = {};
+    let namedInFile: string | undefined;
     if (file.version === 3) {
       const opened = await openBackup(file, password, this.derive);
       envelope = opened.envelope;
+      namedInFile = opened.secrets.name;
       fromFile = opened.secrets.contacts;
       labels = labelsFromFile(opened.secrets.labels);
       given = givenFromFile(opened.secrets.given);
@@ -1086,7 +1088,8 @@ export class AccountService {
       if (twin) throw new AlreadyHereError(twin);
     }
 
-    const name = await this.nextName(network);
+    // The name the wallet had, unless another wallet on this network has it now.
+    const name = await this.newName(network, namedInFile).catch(() => this.nextName(network));
     const seedUnlock = await this.load(epoch, async () => {
       if (this.core.unlockEnvelope) return this.core.unlockEnvelope(envelope, password, network, true);
       await this.core.unlock(await openSeed(envelope, password, this.derive), network);
