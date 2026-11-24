@@ -19,6 +19,11 @@ export function fromPayLink(text: string): string | null {
   return requestInFragment(url.hash);
 }
 
+/** What an address field reads from pasted or scanned text: a /pay web link's request, or the text as it is. */
+export function asPaymentText(text: string): string {
+  return fromPayLink(text.trim()) ?? text;
+}
+
 /** The payment request after a link's #, as written: an app that encoded its colon still counts. */
 export function requestInFragment(hash: string): string | null {
   const fragment = hash.replace(/^#/, '').replace(/^neptunecash%3a/i, 'neptunecash:');

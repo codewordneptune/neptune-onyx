@@ -5,7 +5,7 @@
 import { ActionIcon, Button, Group, Menu, Paper, Stack, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconArrowUpRight, IconCopy, IconPencil, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Avatar } from '../components/Avatar';
 import { MoreButton } from '../components/MoreButton';
@@ -18,12 +18,14 @@ import { ErrorLine } from '../components/Notice';
 import { QrScanner } from '../components/QrScanner';
 import type { ContactRecord } from '../storage/db';
 import { abbreviateAddress, addressKindNote, parsePaymentText } from '../util/address';
+import { asPaymentText } from '../app/sharedLinks';
 import { copyText } from '../util/clipboard';
 import { networkLabel } from '../util/network';
 
 export function ContactsPanel() {
   const { services, account } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const [contacts, setContacts] = useState<ContactRecord[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<ContactRecord | null>(null);
@@ -155,6 +157,12 @@ export function ContactsPanel() {
           if (!account) return;
           await services.contacts.add(account.id, name, address);
           setAdding(false);
+          // Opened from Send's picker: the new contact goes back into the recipient that opened it.
+          const fromSend = location.state as { from?: string; slot?: number } | null;
+          if (fromSend?.from === 'send') {
+            navigate('/send', { replace: true, state: { pick: { address: address.trim().toLowerCase(), slot: fromSend.slot ?? 0 } } });
+            return;
+          }
           await load();
         }}
       />
@@ -244,6 +252,23 @@ export function ContactForm({
   const [scanning, setScanning] = useState(false);
   // What a scan did to the form, said in a region that is always there.
   const [said, setSaid] = useState('');
+  // The address came from a payment request: 'named' when its unverified name filled the empty name field too.
+  const [fromRequest, setFromRequest] = useState<'named' | 'plain' | null>(null);
+  // A payment request or a /pay link, pasted or scanned: its address, and its name while none is typed.
+  const takeRequest = (text: string, how: string): boolean => {
+    const request = parsePaymentText(asPaymentText(text));
+    if (request.error) {
+      setAddressError(request.error);
+      return false;
+    }
+    setAddress(request.address);
+    const named = !name.trim() && Boolean(request.label?.trim());
+    if (named) setName(request.label!.trim().slice(0, 80));
+    setFromRequest(request.label || request.amount || request.message ? (named ? 'named' : 'plain') : null);
+    setSaid(`Address filled ${how}.`);
+    void checkAddress(request.address);
+    return true;
+  };
   const [busy, setBusy] = useState(false);
   const { services, account } = useApp();
   // Whether the address is one of this wallet's own: allowed, and said.
@@ -344,13 +369,26 @@ export function ContactForm({
               spellCheck={false}
               value={address}
               onChange={(e) => {
-                setAddress(e.currentTarget.value);
+                const text = e.currentTarget.value;
                 setAddressError(null);
+                if (/^\s*[a-z]+:/i.test(text) && text.includes('1') && takeRequest(text, 'from the payment request')) return;
+                setAddress(text);
+                setFromRequest(null);
               }}
               onBlur={() => void checkAddress()}
               error={addressError}
               errorProps={{ role: 'alert' }}
-              description={own && !addressError ? 'This is one of your own addresses.' : undefined}
+              description={
+                addressError
+                  ? undefined
+                  : own
+                    ? 'This is one of your own addresses.'
+                    : fromRequest === 'named'
+                      ? 'Read from a payment request. Its name is unverified: change it if it is not right.'
+                      : fromRequest === 'plain'
+                        ? 'Read from a payment request.'
+                        : undefined
+              }
               rightSectionWidth={iconSection(1)}
               rightSection={
                 <Tooltip label="Scan a QR code" interactive>
@@ -380,14 +418,8 @@ export function ContactForm({
         onClose={() => setScanning(false)}
         onResult={(text) => {
           setScanning(false);
-          const parsed = parsePaymentText(text);
-          if (parsed.error) setAddressError(parsed.error);
-          else {
-            // Checked at once: an "Enter the address" left from before the scan would keep Save disabled.
-            setAddress(parsed.address);
-            setSaid('Address filled from the QR code.');
-            void checkAddress(parsed.address);
-          }
+          // Checked at once: an "Enter the address" left from before the scan would keep Save disabled.
+          takeRequest(text, 'from the QR code');
         }}
       />
     </Sheet>

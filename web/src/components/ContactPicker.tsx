@@ -11,7 +11,8 @@ import { useApp } from '../app/AppContext';
 import type { ContactRecord } from '../storage/db';
 import { abbreviateAddress, addressKindNote } from '../util/address';
 
-export function ContactPicker({ opened, onClose, onPick }: { opened: boolean; onClose: () => void; onPick: (c: ContactRecord) => void }) {
+/** `slot`: the Send recipient the picker is for, which a contact saved in Contacts comes back to. */
+export function ContactPicker({ opened, onClose, onPick, slot = 0 }: { opened: boolean; onClose: () => void; onPick: (c: ContactRecord) => void; slot?: number }) {
   const { services, account } = useApp();
   const navigate = useNavigate();
   const [contacts, setContacts] = useState<ContactRecord[] | null>(null);
@@ -58,7 +59,7 @@ export function ContactPicker({ opened, onClose, onPick }: { opened: boolean; on
           onClick={() => {
             onClose();
             // In place of the sheet's own history entry, so Back from Contacts returns to Send.
-            navigate('/settings/contacts', { replace: true, state: { from: 'send' } });
+            navigate('/settings/contacts', { replace: true, state: { from: 'send', slot } });
           }}
         >
           <IconUsers size={16} aria-hidden />

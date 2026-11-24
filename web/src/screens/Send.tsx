@@ -36,6 +36,7 @@ import { QrScanner } from '../components/QrScanner';
 import { PasswordField } from '../components/PasswordField';
 import { ContactForm } from './Contacts';
 import { abbreviateAddress, addressKindNote, parsePaymentText } from '../util/address';
+import { asPaymentText } from '../app/sharedLinks';
 import { networkLabel } from '../util/network';
 import { confirmsSends, type ContactRecord, type HistoryRecord, type SendAgain } from '../storage/db';
 
@@ -317,7 +318,7 @@ export function Send() {
   const navigate = useNavigate();
   // `link`: a payment link opened from another app or a web page, in the
   // phone app (app/paymentLinks.ts), read below as a scanned code is.
-  const arrival = location.state as { recipient?: string; fresh?: boolean; link?: string; refill?: boolean; again?: SendAgain } | null;
+  const arrival = location.state as { recipient?: string; fresh?: boolean; link?: string; refill?: boolean; again?: SendAgain; pick?: { address: string; slot: number } } | null;
   const prefill = arrival?.recipient;
   // "Send to" a contact, a new send by shortcut, or a payment link starts
   // with an empty form: a draft's amount or extra recipients were meant for
@@ -596,13 +597,14 @@ export function Send() {
   const addressProblem = async (raw: string, earlier: string[]): Promise<string | null> => {
     const text = raw.trim();
     if (text === '') return 'Enter the recipient address';
+    if (/\s/.test(text)) return 'This address has spaces or line breaks in it. Copy it again in one piece.';
     if (!(await services.core.isValidAddress(text, services.networkName()))) return `Not a valid ${networkLabel(services.settings.network)} address`;
     if (earlier.includes(text.toLowerCase())) return 'This address is already paid above. Pay it once, with the amounts together.';
     return null;
   };
 
   // A link left in a field because it did not read keeps its own message.
-  const linkProblem = (text: string) => (/^\s*[a-z]+:/i.test(text) ? (parsePaymentText(text).error ?? null) : null);
+  const linkProblem = (text: string) => (/^\s*[a-z]+:/i.test(text) ? (parsePaymentText(asPaymentText(text)).error ?? null) : null);
 
   const checkRecipient = async (leaving = false): Promise<boolean> => {
     const empty = recipient.trim() === '';
@@ -884,7 +886,7 @@ export function Send() {
   // stays there, with its message, to be seen and corrected.
   const applyText = useCallback(
     (text: string, typed = false) => {
-      const parsed = parsePaymentText(text);
+      const parsed = parsePaymentText(asPaymentText(text));
       if (parsed.error) {
         if (typed) setRecipient(text);
         setRecipientError(parsed.error);
@@ -904,6 +906,19 @@ export function Send() {
     },
     [],
   );
+  // A contact chosen for a recipient: in the picker, or saved in Contacts
+  // after the picker led there. A link's name and note were for the link's
+  // address: they say nothing about this contact.
+  const pickContact = (target: number, address: string) => {
+    filledField(target);
+    if (target !== 0) {
+      updateExtra(target, { recipient: address, recipientError: null });
+      return;
+    }
+    setRecipient(address);
+    setRecipientError(null);
+    dropRequest();
+  };
   // The request no longer applies (another recipient): its name goes, and
   // its message too while the note is still the one it filled in.
   const dropRequest = () => {
@@ -985,7 +1000,7 @@ export function Send() {
   // A link for an added recipient gives its address and amount. The name
   // and note a link can carry are shown for the first recipient only.
   const applyExtraText = (id: number, text: string, typed = false) => {
-    const parsed = parsePaymentText(text);
+    const parsed = parsePaymentText(asPaymentText(text));
     if (parsed.error) {
       updateExtra(id, { recipientError: parsed.error, ...(typed ? { recipient: text } : {}) });
       return;
@@ -1007,7 +1022,7 @@ export function Send() {
     if (first) applyText(text);
     else applyExtraText(target, text);
     // Said as it went: a code that is not a request fills nothing.
-    const parsed = parsePaymentText(text);
+    const parsed = parsePaymentText(asPaymentText(text));
     const filled = parsed.amount ? 'Address and amount' : 'Address';
     setFormSaid(parsed.error ? `The QR code was not used. ${parsed.error}` : first ? `${filled} filled from the QR code.` : `${filled} of recipient ${extras.findIndex((x) => x.id === target) + 2} filled from the QR code.`);
   };
@@ -1160,6 +1175,15 @@ export function Send() {
     dismissResult();
     setFormSaid(REFILLED);
   };
+  // A contact saved in Contacts, which the picker led to, comes back into the field that opened the picker; the rest of the form stays.
+  useEffect(() => {
+    const pick = arrival?.pick;
+    if (!pick) return;
+    pickContact(extras.some((x) => x.id === pick.slot) ? pick.slot : 0, pick.address);
+    setFormSaid('The new contact is filled in.');
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
   // Home's "Fill in the form again" lands here: with the form its note kept, or the send still in memory.
   useEffect(() => {
     if (arrival?.again) {
@@ -2037,19 +2061,11 @@ export function Send() {
           focusCard.current = pickFor;
           setPickFor(null);
         }}
+        slot={pickFor ?? 0}
         onPick={(c) => {
           const target = pickFor;
           setPickFor(null);
-          filledField(target ?? 0);
-          if (target !== null && target !== 0) {
-            updateExtra(target, { recipient: c.address, recipientError: null });
-            return;
-          }
-          setRecipient(c.address);
-          setRecipientError(null);
-          // The name and note came with a link, for the link's address. They
-          // say nothing about this contact and must not be saved with a payment to them.
-          dropRequest();
+          pickContact(target ?? 0, c.address);
         }}
       />
       {lastRecipient && (
