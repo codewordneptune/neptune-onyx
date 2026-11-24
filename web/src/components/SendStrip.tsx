@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { showNau, useApp } from '../app/AppContext';
-import { paymentsTotalNau } from '../app/send';
+import { paymentsTotalNau, proofEstimate } from '../app/send';
 import { sendStageText } from '../app/words';
 import type { ContactRecord } from '../storage/db';
 import { abbreviateAddress } from '../util/address';
@@ -48,8 +48,7 @@ export function SendStrip() {
   const step = `${proving ? 'Proving on this device' : sendStageText(progress.stage)}${awaitingApproval && progress.stage !== 'confirming' ? ' · approve it on Send' : ''}`;
   // The same clock as the Send screen: the time left from this device's
   // last proof, until the proof runs past it.
-  const last = services.settings.lastProving;
-  const estimate = last && !last.error && last.seconds > 0 ? last.seconds : null;
+  const estimate = proofEstimate(services.settings.lastProving, progress.inputs);
   const seconds = sendJob.provingSince ? Math.max(0, Math.round((Date.now() - sendJob.provingSince) / 1000)) : 0;
   const time = !proving ? null : estimate !== null && seconds < estimate ? `${formatAbout(estimate - seconds)} left` : `${formatDuration(seconds)} so far`;
   const value = Math.round(p ? 100 * (p.work ?? p.index / p.total) : 3);

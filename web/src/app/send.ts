@@ -11,7 +11,7 @@
 import { NodeError, type NodeClient } from '../node/rpc';
 import { cleanText } from '../util/text';
 import type { LedgerAnswer, LedgerOp, Prover, ProveOutcome, ProveProgress } from '../backend/types';
-import type { HistoryRecord } from '../storage/db';
+import type { HistoryRecord, LastProving } from '../storage/db';
 import type { InputPlan, SendPlan, SendRequest, StoredUtxo, WalletCore } from '../backend/types';
 
 export type SendStage = 'planning' | 'membership-proofs' | 'building' | 'proving' | 'confirming' | 'offline' | 'submitting' | 'done';
@@ -47,8 +47,20 @@ export interface SendProgress {
   proving?: ProveProgress;
   /** With the first proving report: which prover the chain asked for. */
   claimVersion?: number;
+  /** While proving: how many coins the send spends, which the proof's time grows with. */
+  inputs?: number;
   /** Why the flow started over, when it did: shown on the strip. */
   note?: string;
+}
+
+/**
+ * How long a proof should take, in seconds, from the last one on this
+ * device that went through, scaled up when this send spends more coins
+ * than that one did; null without such a proof.
+ */
+export function proofEstimate(last: LastProving | undefined, inputs: number | undefined): number | null {
+  if (!last || last.error || last.seconds <= 0) return null;
+  return last.seconds * (inputs && last.inputs ? Math.max(1, inputs / last.inputs) : 1);
 }
 
 /** How many times a send is rebuilt and proved again after a block arrived during proving. */
@@ -441,7 +453,7 @@ export class SendService {
       // version 8; any other version means rules this app does not know.
       const confirmationHeight = tipHeader.height + 1;
       const version = (await this.core.claimVersion?.(this.network, confirmationHeight)) ?? 8;
-      onProgress({ stage: 'proving', claimVersion: version, note: again });
+      onProgress({ stage: 'proving', claimVersion: version, note: again, inputs: plan.inputs.length });
       if (version !== 8) throw new Error(`This version of the app cannot send under the network's current rules. Update the app.`);
       stopIfCancelled();
       let proving: ProveOutcome;
@@ -450,7 +462,7 @@ export class SendService {
           ? { proofCollection: await this.core.mockProofCollection(built.witness), seconds: 0, memoryMb: 0, threads: 0 }
           : await this.prover.prove(
               { witness: built.witness, network: this.network, blockHeight: confirmationHeight, threads: this.threads, inputs: plan.inputs.length },
-              (p) => onProgress({ stage: 'proving', proving: p, note: again }),
+              (p) => onProgress({ stage: 'proving', proving: p, note: again, inputs: plan.inputs.length }),
             );
       } catch (e) {
         if (signal?.aborted) throw new SendCancelledError();

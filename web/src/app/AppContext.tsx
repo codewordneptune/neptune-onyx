@@ -475,6 +475,7 @@ export function AppProvider({ services, children }: { services: Services; childr
       let claimVersion = 0;
       let threads = 0;
       let peakMb = 0;
+      let inputs: number | undefined;
       let provingSince: number | null = null;
       try {
         const outcome = await service.send(
@@ -483,6 +484,7 @@ export function AppProvider({ services, children }: { services: Services; childr
           // The sub-proof name is for bug reports, not for the screen.
           if (progress.proving?.name) console.debug('proving', progress.proving.index + 1, 'of', progress.proving.total, progress.proving.name);
           if (progress.claimVersion) claimVersion = progress.claimVersion;
+          if (progress.inputs) inputs = progress.inputs;
           if (progress.stage === 'proving') provingSince ??= Date.now();
           if (progress.proving) {
             threads = progress.proving.threads;
@@ -508,7 +510,7 @@ export function AppProvider({ services, children }: { services: Services; childr
         );
         if (outcome.proving.seconds > 0) {
           void services.updateSettings({
-            lastProving: { at: Date.now(), claimVersion: outcome.claimVersion, threads: outcome.proving.threads, peakMb: outcome.proving.memoryMb, seconds: outcome.proving.seconds, error: null },
+            lastProving: { at: Date.now(), claimVersion: outcome.claimVersion, threads: outcome.proving.threads, peakMb: outcome.proving.memoryMb, seconds: outcome.proving.seconds, error: null, ...(inputs ? { inputs } : {}) },
           });
         }
         setSendJob((job) => (job ? { ...job, done: true, outcome, ending: 'sent' } : job));
@@ -528,8 +530,10 @@ export function AppProvider({ services, children }: { services: Services; childr
       } catch (e) {
         // The person cancelled in time, or did not confirm: nothing went
         // out, nothing to report beyond saying so.
-        if (e instanceof SendCancelledError || e instanceof SendNotApprovedError) {
-          const said = declined.current ? new SendNotApprovedError().message : e.message;
+        // Stopped while a node call ran: whatever that call then said, it is the Stop.
+        const stoppedMidCall = abort.signal.aborted && !(e instanceof SendUnconfirmedError);
+        if (e instanceof SendCancelledError || e instanceof SendNotApprovedError || stoppedMidCall) {
+          const said = declined.current ? new SendNotApprovedError().message : stoppedMidCall && !(e instanceof SendCancelledError) ? new SendCancelledError().message : (e as Error).message;
           setSendJob((job) => (job ? { ...job, done: true, error: said, ending: 'stopped' } : job));
           throw e;
         }
@@ -560,7 +564,7 @@ export function AppProvider({ services, children }: { services: Services; childr
           // Diagnostics keeps the technical account, where there is one.
           const detail = (e as Error & { detail?: string }).detail;
           void services.updateSettings({
-            lastProving: { at: Date.now(), claimVersion, threads, peakMb, seconds: (Date.now() - provingSince) / 1000, error: detail ?? message },
+            lastProving: { at: Date.now(), claimVersion, threads, peakMb, seconds: (Date.now() - provingSince) / 1000, error: detail ?? message, ...(inputs ? { inputs } : {}) },
           });
         }
         setSendJob((job) => (job ? { ...job, done: true, error: message, ending: message ? 'failed' : null } : job));

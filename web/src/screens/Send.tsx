@@ -20,7 +20,7 @@ import { formatAbout, formatDuration, formatTime, timeAgo } from '../util/time';
 import { QUOTE_OLD_MS, useQuote } from '../app/price';
 import { decimalsProblem, typedTotalNau } from '../util/amount';
 import { fiatOf, fiatOfTyped, fiatParts, formatFiat } from '../util/fiat';
-import { cleanNote, givenUpRivals, handOver, MAX_PAYMENTS, paymentsTotalNau, SEND_NOTE_MAX, RequiresLustrationError, sameSentRecently, SendBusyError, SendUnconfirmedError, type SendStage } from '../app/send';
+import { cleanNote, givenUpRivals, handOver, MAX_PAYMENTS, paymentsTotalNau, proofEstimate, SEND_NOTE_MAX, RequiresLustrationError, sameSentRecently, SendBusyError, SendUnconfirmedError, type SendStage } from '../app/send';
 import { isCancellation } from '../app/passkey';
 import { WrongPasswordError } from '../storage/envelope';
 import { ContactPicker } from '../components/ContactPicker';
@@ -1203,8 +1203,7 @@ export function Send() {
   const provingSeconds = sendJob?.provingSince ? Math.max(0, Math.round((now - sendJob.provingSince) / 1000)) : 0;
   // How long the last proof on this device took, when it went through: a
   // better guide than any figure measured elsewhere.
-  const last = services.settings.lastProving;
-  const estimate = last && !last.error && last.seconds > 0 ? last.seconds : null;
+  const estimate = proofEstimate(services.settings.lastProving, sendJob?.progress.inputs);
 
   if (running && sendJob) {
     // The review's composition, kept while the send is made: who, ringed by
@@ -1258,10 +1257,11 @@ export function Send() {
                         : 'This device would not keep the screen on. Keep the app open and touch the screen now and then until this finishes: a locked phone pauses the send.'
                     : DESKTOP
                       ? 'Keep the app running until this finishes.'
-                      : 'Keep the app open and in front until this finishes. Other screens are fine.'}
+                      : 'Keep the app open and in front until this finishes. You can use its other screens; leaving the app pauses the send.'}
                 </Text>
                 {waitingLink && <Text size="sm">A payment request is waiting: it opens when this send ends.</Text>}
-                {(proving || stage === 'offline') && (
+                {/* From the first moment, as a slow node can keep the coins step going for minutes; not once the proof is being handed over. */}
+                {stage !== 'confirming' && stage !== 'submitting' && (
                   <UnstyledButton type="button" onClick={() => setConfirmStop(true)} disabled={stopping} c="var(--v-danger-text)" fw={600} className="vault-tap-link">
                     {stopping ? 'Stopping…' : 'Stop'}
                   </UnstyledButton>
@@ -1276,7 +1276,14 @@ export function Send() {
         </Stack>
         <Sheet opened={confirmStop} onClose={() => setConfirmStop(false)} title="Stop this send?">
           <Stack>
-            <Text size="sm">What it has done so far (<Spoken text={formatDuration(provingSeconds)} />) is lost. Nothing has been sent.</Text>
+            <Text size="sm">
+              {provingSeconds > 0 && (
+                <>
+                  What it has done so far (<Spoken text={formatDuration(provingSeconds)} />) is lost.{' '}
+                </>
+              )}
+              Nothing has been sent.
+            </Text>
             <Group grow>
               <Button variant="default" onClick={() => setConfirmStop(false)}>
                 Keep going
@@ -1332,6 +1339,7 @@ export function Send() {
       heldNau += BigInt(c.amountNau);
       picked.push(c);
     }
+    const reviewEstimate = proofEstimate(services.settings.lastProving, picked.length);
     // Sends given up on that may still go through: this send also spends one
     // coin of each, as SendService does, alone if it pays for all.
     const { rivals } = reviewed;
@@ -1499,7 +1507,7 @@ export function Send() {
           )}
           {/* What pressing Send starts: what cannot be undone, and how long it takes. */}
           <Text size="sm" c="dimmed">
-            This send cannot be changed once it starts, and {estimate !== null ? `takes ${formatAbout(estimate)} on this device` : 'can take a few minutes'}.
+            This send cannot be changed once it starts, and {reviewEstimate !== null ? `takes ${formatAbout(reviewEstimate)} on this device` : 'can take a few minutes'}.
           </Text>
           {sameFor.length > 0 && (
             <Caution title="You sent this recently">

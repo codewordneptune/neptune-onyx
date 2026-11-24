@@ -263,6 +263,8 @@ export interface LastProving {
   peakMb: number;
   seconds: number;
   error: string | null;
+  /** How many coins that send spent: the time of the next proof is scaled by it. Absent on older notes. */
+  inputs?: number;
 }
 
 /** A saved recipient (contact), per account. */
