@@ -580,9 +580,6 @@ export function Receive() {
                   else rowButtons.current.delete(k);
                 }}
               >
-                <span className="vault-address-mark" aria-hidden>
-                  {current && <IconCheck size={16} />}
-                </span>
                 <span className="vault-address-title">
                   <Text span size="md" fw={current ? 600 : 400} className="vault-row-title">
                     {name ? <bdi>{name}</bdi> : number}
@@ -593,6 +590,11 @@ export function Receive() {
                     </Text>
                   )}
                 </span>
+                {current && (
+                  <span className="vault-address-check" aria-hidden>
+                    <IconCheck size={16} />
+                  </span>
+                )}
               </UnstyledButton>
               <div className="vault-address-action">
                 {nameable && !name && (
@@ -646,11 +648,9 @@ export function Receive() {
         })}
         <div className="vault-row vault-address-row">
           <UnstyledButton ref={newRef} className="vault-address-show vault-address-new" onClick={nextUnused} disabled={!canNew}>
-            <span className="vault-address-mark" aria-hidden>
-              <IconPlus size={16} />
-            </span>
             <span className="vault-address-title">
-              <Text span display="block" size="sm" fw={600}>
+              <Text span size="sm" fw={600} className="vault-address-add">
+                <IconPlus size={16} aria-hidden />
                 New address
               </Text>
               {/* Why a new one, on the row that makes it; at the limit, why

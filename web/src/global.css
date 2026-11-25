@@ -1454,10 +1454,9 @@ main :is(h2, h3)[tabindex='-1']:focus {
    runs edge to edge across the card, as the other lists do, widened by the
    card's 20 px side padding, which its content keeps; the address button's
    hover and press tint the whole row. */
-/* Receive's address list: a row's mark (the check on the one showing, the
-   plus on New address) in a column of its own, then who it is for (or its
-   number) taking the room, with its number and payments on a quiet line
-   beneath, and its action at the end. */
+/* Receive's address list: who it is for (or its number) on the edge of the
+   field above, with its number and payments on a quiet line beneath, then
+   the check on the one showing and the row's action at the end. */
 .vault-address-row {
   margin: 0 calc(-1 * var(--v-card-inset));
   padding: 0 var(--v-card-inset) 0 0;
@@ -1529,6 +1528,15 @@ main :is(h2, h3)[tabindex='-1']:focus {
   display: flex;
   justify-content: flex-end;
 }
+/* Without an action the check sits in the column of the menu buttons. */
+.vault-address-action:empty {
+  display: none;
+}
+.vault-address-check {
+  flex: none;
+  display: inline-flex;
+  color: var(--v-accent-text);
+}
 .vault-address-new {
   color: var(--v-accent-text);
 }
@@ -1536,8 +1544,10 @@ main :is(h2, h3)[tabindex='-1']:focus {
   cursor: default;
   color: var(--v-muted);
 }
-.vault-address-new:disabled .vault-address-mark {
-  color: var(--v-muted);
+.vault-address-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .vault-address-show:focus-visible {
   outline: 2px solid var(--v-accent);
