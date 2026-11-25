@@ -4,7 +4,7 @@
 // be mistaken for one another. Key 0 of a kind is its main address; "next
 // unused" derives the next key of that kind.
 
-import { Button, Group, Loader, Menu, Paper, Stack, Tabs, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Button, Group, Loader, Menu, Paper, Radio, Stack, Tabs, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowsMaximize, IconCheck, IconCopy, IconPencil, IconPlus, IconShare, IconTrash } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import QRCode from 'qrcode';
@@ -580,8 +580,10 @@ export function Receive() {
                   else rowButtons.current.delete(k);
                 }}
               >
+                {/* The look of a radio, not one: the row is the button. */}
+                <Radio.Indicator checked={current} className="vault-address-radio" aria-hidden />
                 <span className="vault-address-title">
-                  <Text span size="md" fw={current ? 600 : 400} className="vault-row-title">
+                  <Text span size="md" className="vault-row-title">
                     {name ? <bdi>{name}</bdi> : number}
                   </Text>
                   {details && (
@@ -590,11 +592,6 @@ export function Receive() {
                     </Text>
                   )}
                 </span>
-                {current && (
-                  <span className="vault-address-check" aria-hidden>
-                    <IconCheck size={16} />
-                  </span>
-                )}
               </UnstyledButton>
               <div className="vault-address-action">
                 {nameable && !name && (
@@ -648,9 +645,11 @@ export function Receive() {
         })}
         <div className="vault-row vault-address-row">
           <UnstyledButton ref={newRef} className="vault-address-show vault-address-new" onClick={nextUnused} disabled={!canNew}>
+            <span className="vault-address-mark" aria-hidden>
+              <IconPlus size={16} />
+            </span>
             <span className="vault-address-title">
-              <Text span size="sm" fw={600} className="vault-address-add">
-                <IconPlus size={16} aria-hidden />
+              <Text span display="block" size="sm" fw={600}>
                 New address
               </Text>
               {/* Why a new one, on the row that makes it; at the limit, why

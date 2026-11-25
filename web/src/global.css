@@ -498,7 +498,8 @@ h3.mantine-Title-root.vault-prose-heading {
    Checked, disabled and error states keep the library's own colours:
    the accent fill when chosen, the disabled and error edges otherwise. */
 .mantine-Checkbox-input:not(:checked, :disabled, [data-indeterminate], [data-error]),
-.mantine-Radio-radio:not(:checked, :disabled, [data-error]) {
+.mantine-Radio-radio:not(:checked, :disabled, [data-error]),
+.mantine-RadioIndicator-indicator:not([data-checked], [data-disabled]) {
   border-color: var(--v-control-edge);
 }
 /* A switch that is off has the same edge, on its track and on its thumb:
@@ -1454,9 +1455,10 @@ main :is(h2, h3)[tabindex='-1']:focus {
    runs edge to edge across the card, as the other lists do, widened by the
    card's 20 px side padding, which its content keeps; the address button's
    hover and press tint the whole row. */
-/* Receive's address list: who it is for (or its number) on the edge of the
-   field above, with its number and payments on a quiet line beneath, then
-   the check on the one showing and the row's action at the end. */
+/* Receive's address list: a radio on each row (the plus on New address) in
+   a column on the edge of the field above, then who it is for (or its
+   number) taking the room, with its number and payments on a quiet line
+   beneath, and its action at the end. */
 .vault-address-row {
   margin: 0 calc(-1 * var(--v-card-inset));
   padding: 0 var(--v-card-inset) 0 0;
@@ -1469,7 +1471,7 @@ main :is(h2, h3)[tabindex='-1']:focus {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 12px 12px 12px var(--v-card-inset);
   text-align: left;
 }
@@ -1481,23 +1483,24 @@ main :is(h2, h3)[tabindex='-1']:focus {
 .vault-address-row:has(> .vault-address-show:active:not(:disabled)) {
   background: var(--v-row-press);
 }
+/* On the row's first line, however many lines follow it. */
+.vault-address-radio {
+  flex: none;
+  align-self: flex-start;
+}
 .vault-address-mark {
   flex: none;
   display: inline-flex;
-  width: 16px;
+  justify-content: center;
+  width: 20px;
   color: var(--v-accent-text);
-  /* On the row's first line, however many lines follow it. */
   align-self: flex-start;
   margin-top: 2px;
 }
 /* New contact lines up with the contacts above it: its plus where their
    circles are, its words where their names start. */
-.vault-new-contact .vault-address-show {
-  gap: 12px;
-}
 .vault-new-contact .vault-address-mark {
   width: 36px;
-  justify-content: center;
 }
 /* Contacts' dividers run at the card's 20 px, as every other list's. */
 .vault-contact + .vault-contact::before {
@@ -1528,15 +1531,6 @@ main :is(h2, h3)[tabindex='-1']:focus {
   display: flex;
   justify-content: flex-end;
 }
-/* Without an action the check sits in the column of the menu buttons. */
-.vault-address-action:empty {
-  display: none;
-}
-.vault-address-check {
-  flex: none;
-  display: inline-flex;
-  color: var(--v-accent-text);
-}
 .vault-address-new {
   color: var(--v-accent-text);
 }
@@ -1544,10 +1538,8 @@ main :is(h2, h3)[tabindex='-1']:focus {
   cursor: default;
   color: var(--v-muted);
 }
-.vault-address-add {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.vault-address-new:disabled .vault-address-mark {
+  color: var(--v-muted);
 }
 .vault-address-show:focus-visible {
   outline: 2px solid var(--v-accent);
