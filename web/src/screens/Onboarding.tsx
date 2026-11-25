@@ -112,6 +112,27 @@ export function Onboarding() {
   const [fast, setFast] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // On a first visit the wallet engine, a few megabytes, downloads while the
+  // welcome is read rather than after Create is pressed; a slow start says so.
+  const [warming, setWarming] = useState(false);
+  useEffect(() => {
+    if (adding || !services.core.warmUp) return;
+    let live = true;
+    const slow = setTimeout(() => live && setWarming(true), 1500);
+    void services.core
+      .warmUp(!account)
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(slow);
+        if (live) setWarming(false);
+      });
+    return () => {
+      live = false;
+      clearTimeout(slow);
+    };
+    // Once, as setup opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A restore that turned out to be a wallet already here, found before anything was made, and whether a file led to it.
   const [twin, setTwin] = useState<{ account: AccountRecord; viaFile: boolean } | null>(null);
   // Networks other than the app's that have a wallet on this device: after
@@ -446,6 +467,11 @@ export function Onboarding() {
             <Button variant="light" onClick={() => setStep('existing')}>
               I already have a wallet
             </Button>
+            {warming && !busy && !error && (
+              <Text size="sm" c="dimmed" ta="center" role="status">
+                Getting the wallet ready…
+              </Text>
+            )}
             {developer && networkLine}
             <PocLine />
             {/* Before a wallet exists there is no Settings to find these in.

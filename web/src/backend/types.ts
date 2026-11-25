@@ -307,6 +307,12 @@ export interface WalletCore {
    * WrongPasswordError. Optional: without it, no candidate is found.
    */
   envelopeTwin?(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]): Promise<string | null>;
+  /**
+   * Start the core now, so that it is ready when first needed. `firstRun`:
+   * no wallet exists yet, and the core may still be downloading. Optional:
+   * a core that is always ready has none.
+   */
+  warmUp?(firstRun?: boolean): Promise<void>;
   /** End the core's worker and everything in its memory. Optional: a core without it is asked to `lock`. */
   terminate?(): void;
   lock(): Promise<void>;

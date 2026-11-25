@@ -21,6 +21,15 @@ export class WalletWorkerClient implements WalletCore {
 
   /** How long the worker may take to load the wasm core and answer a ping. */
   static readonly START_TIMEOUT_MS = 20_000;
+  /** The same on a first visit, when the core may still have to be downloaded. */
+  static readonly FIRST_START_TIMEOUT_MS = 90_000;
+  private firstRun = false;
+
+  /** Start the worker and load the core now, so that it is ready when it is first needed. */
+  warmUp(firstRun = false): Promise<void> {
+    this.firstRun = firstRun;
+    return this.call<boolean>('ping').then(() => undefined);
+  }
 
   private get w(): Worker {
     if (!this.worker) {
@@ -37,12 +46,26 @@ export class WalletWorkerClient implements WalletCore {
       // A worker whose script the browser blocked never answers and never
       // errors, so every call would hang silently; a ping with a deadline
       // turns that into a visible failure.
+      // Never advice to clear the site's data: that deletes every wallet here. Before the first wallet there is none to warn about.
       const timer = setTimeout(
-        // Never advice to clear the site's data: that deletes every wallet here.
-        () => this.fail(new Error("The wallet engine did not start. Reload the page, and if that does not help, restart the browser. Do not clear this site's data to fix it: that deletes every wallet on this device, and only their seed phrases or backup files bring them back.")),
-        WalletWorkerClient.START_TIMEOUT_MS,
+        () =>
+          this.fail(
+            new Error(
+              this.firstRun
+                ? 'The wallet engine did not finish downloading. Check the connection, then try again.'
+                : "The wallet engine did not start. Reload the page, and if that does not help, restart the browser. Do not clear this site's data to fix it: that deletes every wallet on this device, and only their seed phrases or backup files bring them back.",
+            ),
+          ),
+        this.firstRun ? WalletWorkerClient.FIRST_START_TIMEOUT_MS : WalletWorkerClient.START_TIMEOUT_MS,
       );
-      this.call<boolean>('ping').then(() => clearTimeout(timer), () => clearTimeout(timer));
+      this.call<boolean>('ping').then(
+        () => {
+          clearTimeout(timer);
+          // Downloaded once, the core is in the browser's cache: later starts are quick.
+          this.firstRun = false;
+        },
+        () => clearTimeout(timer),
+      );
     }
     return this.worker;
   }
