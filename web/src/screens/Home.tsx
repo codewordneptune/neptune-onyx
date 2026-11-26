@@ -1124,11 +1124,8 @@ export function Home() {
                 <>
                   <Text fw={600}>No payments found for this seed phrase</Text>
                   <Text c="dimmed" size="sm" maw={320}>
-                    Expected coins? Check each word against your paper: one wrong word can still be accepted, and it opens a different, empty wallet. Your address on Receive tells at once: compare it with one you used before.
+                    Expected coins? Check each word against your paper: one wrong word can still be accepted, and it opens a different, empty wallet.
                   </Text>
-                  <Button mt={4} leftSection={<IconArrowDownLeft size={16} />} onClick={() => navigate('/receive')}>
-                    Compare your address
-                  </Button>
                 </>
               ) : (
                 <>
