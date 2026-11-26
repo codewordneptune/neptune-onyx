@@ -709,7 +709,19 @@ export function Receive() {
     <>
       <TextInput
         ref={amountField}
-        label="Amount (NPT, optional)"
+        label={
+          <>
+            Amount<span className="sr-only"> in NPT</span> (optional)
+          </>
+        }
+        // The unit in the field, as on Send.
+        rightSection={
+          <span className="vault-amount-unit" aria-hidden>
+            NPT
+          </span>
+        }
+        rightSectionWidth={56}
+        rightSectionPointerEvents="none"
         inputMode="decimal"
         value={requestAmount}
         onChange={(e) => {
