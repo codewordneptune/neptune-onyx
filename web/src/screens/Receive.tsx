@@ -763,6 +763,13 @@ export function Receive() {
       )}
     </Group>
   );
+  const tabList = (
+    <Tabs.List grow>
+      <Tabs.Tab value="address">Address</Tabs.Tab>
+      {/* What is shared, as the Address tab says it: the app's one word for it. */}
+      <Tabs.Tab value="request">Payment request</Tabs.Tab>
+    </Tabs.List>
+  );
 
   return (
     <Paper className={phone ? 'vault-bare' : undefined} p={phone ? 0 : undefined}>
@@ -776,67 +783,21 @@ export function Receive() {
         {/* What the card is for comes first, then the code and what to do
             with it, and which address it is for. */}
         <Tabs value={tab} onChange={(v) => setTab((v as Tab) ?? 'address')} className="vault-tabs" keepMounted={false}>
-          <Stack>
-            <Tabs.List grow>
-              <Tabs.Tab value="address">Address</Tabs.Tab>
-              {/* What is shared, as the Address tab says it: the app's one word for it. */}
-              <Tabs.Tab value="request">Payment request</Tabs.Tab>
-            </Tabs.List>
-
-            {wide ? (
-              // Two columns on either tab: what sets the code on the left (the
-              // request's fields, and which address it is); on the right the
-              // code, the address it carries, shortened, and Copy and Share,
-              // the same on both tabs.
-              <>
-                <Tabs.Panel value="address">
-                  <div className="vault-receive-wide">
-                    <Stack className="vault-receive-main">
-                      {noteOf(addressArrival)}
-                      {short && addressBox}
-                      {short && addressActions}
-                      {viewingCaution}
-                      {whichAddress}
-                    </Stack>
-                    <Stack className="vault-receive-share">
-                      {addressCode}
-                      {!short && addressBox}
-                      {!short && addressActions}
-                    </Stack>
-                  </div>
-                </Tabs.Panel>
-                <Tabs.Panel value="request">
-                  <div className="vault-receive-wide">
-                    <Stack className="vault-receive-main">
-                      {requestFields}
-                      {noteOf(requestArrival)}
-                      {viewingCaution}
-                      {whichAddress}
-                    </Stack>
-                    <Stack className="vault-receive-share">
-                      {requestCode}
-                      {requestCodeNote}
-                      {addressBox}
-                      {requestActions}
-                    </Stack>
-                  </div>
-                </Tabs.Panel>
-              </>
-            ) : (
-              // One column: the code first and then what to do with it on the
-              // Address tab. On a request, its fields, then Copy and Share,
-              // within reach of whoever just filled them in, then the code
-              // they act on. Which address it is goes under either.
-              <>
+          {wide ? (
+            // Two columns on either tab: on the left the switch, then what
+            // sets the code (the request's fields, and which address it is);
+            // on the right, level with the switch, the code, the address it
+            // carries, shortened, and Copy and Share, the same on both tabs.
+            <div className="vault-receive-wide">
+              <Stack className="vault-receive-main">
+                {tabList}
                 <Tabs.Panel value="address">
                   <Stack>
                     {noteOf(addressArrival)}
-                    {addressCode}
-                    <Stack>
-                      {addressBox}
-                      {viewingCaution}
-                      {addressActions}
-                    </Stack>
+                    {short && addressBox}
+                    {short && addressActions}
+                    {viewingCaution}
+                    {whichAddress}
                   </Stack>
                 </Tabs.Panel>
                 <Tabs.Panel value="request">
@@ -844,15 +805,60 @@ export function Receive() {
                     {requestFields}
                     {noteOf(requestArrival)}
                     {viewingCaution}
-                    {requestActions}
-                    {requestCode}
-                    {requestCodeNote}
+                    {whichAddress}
                   </Stack>
                 </Tabs.Panel>
-                {whichAddress}
-              </>
-            )}
-          </Stack>
+              </Stack>
+              {/* Outside the panels, so that it can stand beside the switch.
+                  Keyed by the tab, it comes in as a panel does. */}
+              <Stack key={tab} className="vault-receive-share">
+                {tab === 'address' ? (
+                  <>
+                    {addressCode}
+                    {!short && addressBox}
+                    {!short && addressActions}
+                  </>
+                ) : (
+                  <>
+                    {requestCode}
+                    {requestCodeNote}
+                    {addressBox}
+                    {requestActions}
+                  </>
+                )}
+              </Stack>
+            </div>
+          ) : (
+            // One column: the code first and then what to do with it on the
+            // Address tab. On a request, its fields, then Copy and Share,
+            // within reach of whoever just filled them in, then the code
+            // they act on. Which address it is goes under either.
+            <Stack>
+              {tabList}
+              <Tabs.Panel value="address">
+                <Stack>
+                  {noteOf(addressArrival)}
+                  {addressCode}
+                  <Stack>
+                    {addressBox}
+                    {viewingCaution}
+                    {addressActions}
+                  </Stack>
+                </Stack>
+              </Tabs.Panel>
+              <Tabs.Panel value="request">
+                <Stack>
+                  {requestFields}
+                  {noteOf(requestArrival)}
+                  {viewingCaution}
+                  {requestActions}
+                  {requestCode}
+                  {requestCodeNote}
+                </Stack>
+              </Tabs.Panel>
+              {whichAddress}
+            </Stack>
+          )}
         </Tabs>
 
         <Sheet
