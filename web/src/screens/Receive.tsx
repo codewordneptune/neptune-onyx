@@ -9,7 +9,7 @@ import { IconArrowsMaximize, IconCheck, IconCopy, IconPencil, IconPlus, IconShar
 import { notifications } from '@mantine/notifications';
 import QRCode from 'qrcode';
 import { useMediaQuery } from '@mantine/hooks';
-import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 
 import { Sheet } from '../components/Sheet';
 import { PHONE, useLayout, WIDE } from '../app/layout';
@@ -681,13 +681,27 @@ export function Receive() {
   // characters, which nobody reads, so the box shows it shortened, for
   // recognising it by its start and end.
   const addressCode = qr ? <QrCode src={qr} alt={`${KIND_LABELS[kind]} address QR code`} onOpen={() => { giveOut(kind, index); setEnlarged('address'); }} /> : !addressError && <QrPending />;
-  const addressBox = (
+  const boxWith = (asks: ReactNode) => (
     <>
       <div className="vault-address-box" onCopy={copyWhole}>
+        {asks && <span className="vault-address-asks">{asks}</span>}
         <span className="vault-address-text">{address ? abbreviateAddress(address) : addressError ? 'No address' : 'Deriving the address…'}</span>
       </div>
       {addressError && <ErrorLine>Could not derive this address: {addressError}</ErrorLine>}
     </>
+  );
+  const addressBox = boxWith(null);
+  // Under a request's code, what it asks for over the address it carries,
+  // so that the two tabs' boxes tell their codes apart. The note is for the
+  // sender and stays out.
+  const requestBox = boxWith(
+    !requestInvalid && (requestNau || linkLabel) && (
+      <>
+        {requestNau ? `${showNau(requestNau)} NPT` : null}
+        {requestNau && linkLabel ? ' · ' : null}
+        {linkLabel && <bdi>{linkLabel}</bdi>}
+      </>
+    ),
   );
   // Its exposure cannot be taken back: read right before sharing.
   const viewingCaution = kind === 'viewing' && <Caution id="kind-note">{VIEWING_CAUTION}</Caution>;
@@ -836,7 +850,7 @@ export function Receive() {
                   <>
                     {requestCode}
                     {requestCodeNote}
-                    {addressBox}
+                    {requestBox}
                     {requestActions}
                   </>
                 )}

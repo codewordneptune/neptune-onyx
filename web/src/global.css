@@ -3766,6 +3766,13 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   border-radius: var(--v-radius-xs);
   text-align: center;
 }
+.vault-address-asks {
+  display: block;
+  font-size: var(--v-fs-sm);
+  font-weight: 600;
+  color: var(--v-text);
+  overflow-wrap: anywhere;
+}
 .vault-address-text {
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--v-fs-mono);
