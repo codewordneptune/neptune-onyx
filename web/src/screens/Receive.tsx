@@ -735,25 +735,27 @@ export function Receive() {
       />
       {/* All three shown from the start: a request is written before it is
           shared, so they read as what a request can hold, not a hidden extra. */}
-      <TextInput
-        ref={labelField}
-        label="Your name (optional)"
-        description="Shown to the sender as an unverified name."
-        autoComplete="name"
-        value={requestLabel}
-        onChange={(e) => setRequestLabel(e.currentTarget.value)}
-        error={labelError}
-        maxLength={255}
-      />
-      <TextInput
-        ref={noteField}
-        label="Note for the sender (optional)"
-        description="Shown to the sender only; it does not reach you."
-        value={requestNote}
-        onChange={(e) => setRequestNote(e.currentTarget.value)}
-        error={noteError}
-        maxLength={255}
-      />
+      <div className="vault-request-pair">
+        <TextInput
+          ref={labelField}
+          label="Your name (optional)"
+          description="Shown to the sender as an unverified name."
+          autoComplete="name"
+          value={requestLabel}
+          onChange={(e) => setRequestLabel(e.currentTarget.value)}
+          error={labelError}
+          maxLength={255}
+        />
+        <TextInput
+          ref={noteField}
+          label="Note for the sender (optional)"
+          description="Shown to the sender only; it does not reach you."
+          value={requestNote}
+          onChange={(e) => setRequestNote(e.currentTarget.value)}
+          error={noteError}
+          maxLength={255}
+        />
+      </div>
     </>
   );
   // While the amount is unfinished the code keeps its place.

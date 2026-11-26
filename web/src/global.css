@@ -3699,6 +3699,28 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
 .vault-tabs .vault-receive-main > .mantine-Tabs-list {
   max-width: none;
 }
+/* A request's name and note: one under the other, and side by side once
+   the column has room for two fields, with their inputs on one line
+   however their descriptions wrap. */
+.vault-receive-main {
+  container-type: inline-size;
+}
+.vault-request-pair {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+}
+@container (min-width: 30rem) {
+  .vault-request-pair {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 0;
+  }
+  .vault-request-pair > * {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-content: start;
+  }
+}
 .vault-receive-wide .vault-qr-code.vault-qr-code {
   max-width: none;
   margin-inline: 0;
