@@ -181,24 +181,7 @@ function Estimate({ id, figure, code }: { id?: string; figure: string; code: str
   );
 }
 
-/**
- * The amount of the recipient being filled in: large and centred, the field as
- * wide as what is typed and the unit after it, smaller as the figure grows;
- * under it its estimate in another currency, and the most it can be, which
- * a press fills in.
- */
-function AmountHero({
-  inputRef,
-  who,
-  value,
-  onChange,
-  onBlur,
-  error,
-  estimate,
-  max,
-  onMax,
-  maxDisabled,
-}: {
+interface AmountProps {
   inputRef: (el: HTMLInputElement | null) => void;
   who: string | null;
   value: string;
@@ -209,7 +192,15 @@ function AmountHero({
   max: string;
   onMax: () => void;
   maxDisabled: boolean;
-}) {
+}
+
+/**
+ * The amount of the recipient being filled in, on a phone: large and centred,
+ * the field as wide as what is typed and the unit after it, smaller as the
+ * figure grows; under it its estimate in another currency, and the most it
+ * can be, which a press fills in.
+ */
+function AmountHero({ inputRef, who, value, onChange, onBlur, error, estimate, max, onMax, maxDisabled }: AmountProps) {
   const id = useId();
   const estimateId = useId();
   const maxId = useId();
@@ -263,6 +254,62 @@ function AmountHero({
       </Text>
       {error && (
         <Input.Error id={errorId}>
+          <Spoken text={error} />
+        </Input.Error>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The same amount on a card, among fields that each have a label: a field
+ * too, labelled, the unit inside it, the most it can be at the label's end,
+ * and its estimate and any error under it.
+ */
+function AmountField({ inputRef, who, value, onChange, onBlur, error, estimate, max, onMax, maxDisabled }: AmountProps) {
+  const id = useId();
+  const estimateId = useId();
+  const maxId = useId();
+  const errorId = useId();
+  return (
+    <div>
+      <div className="vault-amount-head">
+        <Input.Label htmlFor={id}>
+          Amount<span className="sr-only">{who ? ` for ${who}` : ''} (NPT)</span>
+        </Input.Label>
+        <UnstyledButton type="button" onMouseDown={(e) => e.preventDefault()} onClick={onMax} disabled={maxDisabled} c={maxDisabled ? 'var(--v-faint)' : 'var(--v-accent-text)'} fz="sm" fw={600} className="vault-tap-link">
+          <span id={maxId}>
+            <Spoken text={max} />
+          </span>
+        </UnstyledButton>
+      </div>
+      <Input
+        id={id}
+        ref={inputRef}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="0"
+        value={value}
+        onChange={(e) => onChange(e.currentTarget.value)}
+        onBlur={onBlur}
+        error={Boolean(error)}
+        aria-describedby={[estimate ? estimateId : null, maxId, error ? errorId : null].filter(Boolean).join(' ')}
+        rightSection={
+          <span className="vault-amount-unit" aria-hidden>
+            NPT
+          </span>
+        }
+        rightSectionWidth={56}
+        rightSectionPointerEvents="none"
+        mt="calc(var(--mantine-spacing-xs) / 2)"
+      />
+      {estimate && (
+        <Text size="sm" mt={6}>
+          <Estimate id={estimateId} {...estimate} />
+        </Text>
+      )}
+      {error && (
+        <Input.Error id={errorId} mt={6}>
           <Spoken text={error} />
         </Input.Error>
       )}
@@ -1781,6 +1828,7 @@ export function Send() {
     />
   );
   // A recipient being filled in, the same whether there is one or several.
+  const AmountInput = phone ? AmountHero : AmountField;
   const recipientFields = (p: (typeof payees)[number], who: string | null) => (
     <>
       {asCard(p.id, p.recipient, p.recipientError) ? (
@@ -1788,7 +1836,7 @@ export function Send() {
       ) : (
         addressField(p.id, p.recipient, p.recipientError, who)
       )}
-      <AmountHero
+      <AmountInput
         inputRef={(el) => {
           if (el) amountRefs.current.set(p.id, el);
           else amountRefs.current.delete(p.id);

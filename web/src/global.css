@@ -4161,6 +4161,14 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   color: var(--v-prompt);
   opacity: 1;
 }
+/* On a card the amount is a field: its label, and the most it can be at the
+   label's other end. */
+.vault-amount-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
 /* An estimate under a figure, in the weight and colour of the one under the balance. */
 .vault-amount-estimate {
   font-weight: 600;
