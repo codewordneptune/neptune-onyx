@@ -823,8 +823,8 @@ export function Receive() {
                   <Stack>
                     {noteOf(addressArrival)}
                     {short && addressBox}
+                    {short && viewingCaution}
                     {short && addressActions}
-                    {viewingCaution}
                     {whichAddress}
                   </Stack>
                 </Tabs.Panel>
@@ -832,7 +832,6 @@ export function Receive() {
                   <Stack>
                     {requestFields}
                     {noteOf(requestArrival)}
-                    {viewingCaution}
                     {whichAddress}
                   </Stack>
                 </Tabs.Panel>
@@ -844,6 +843,7 @@ export function Receive() {
                   <>
                     {addressCode}
                     {!short && addressBox}
+                    {!short && viewingCaution}
                     {!short && addressActions}
                   </>
                 ) : (
@@ -851,6 +851,7 @@ export function Receive() {
                     {requestCode}
                     {requestCodeNote}
                     {requestBox}
+                    {viewingCaution}
                     {requestActions}
                   </>
                 )}
