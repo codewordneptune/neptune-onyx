@@ -2396,11 +2396,6 @@ html {
   background: var(--v-segment-track);
   box-shadow: var(--v-segment-ring);
 }
-@media (min-width: 560px) {
-  .vault-tabs .mantine-Tabs-list {
-    max-width: 24rem;
-  }
-}
 .vault-tabs .mantine-Tabs-list::before {
   display: none;
 }
@@ -3695,9 +3690,6 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: var(--mantine-spacing-md) 32px;
   align-items: start;
-}
-.vault-tabs .vault-receive-main > .mantine-Tabs-list {
-  max-width: none;
 }
 /* A request's name and note: one under the other, and side by side once
    the column has room for two fields, with their inputs on one line
