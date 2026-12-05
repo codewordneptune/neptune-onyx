@@ -5,7 +5,7 @@
 // pair of colours for each theme, and the start screen to what a launch
 // screen can show: one plain colour, in the device's theme.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -82,5 +82,17 @@ describe('the start screen and the Android launch screen', () => {
     const android = (name: string) => first(colours, new RegExp(`<color name="${name}">(#[0-9A-Fa-f]{6})</color>`)).toLowerCase();
     expect(android('launch_ground')).toBe(first(theme, /--v-page: (#[0-9a-f]{6});/));
     expect(android('launch_ink')).toBe(first(theme, /--v-text: (#[0-9a-f]{6});/));
+  });
+
+  // Nothing here builds the Android project, and its build stops at a comment
+  // that holds two hyphens in a row, which XML does not allow.
+  it('keep two hyphens in a row out of the comments of the Android resources', () => {
+    const files = (readdirSync(new URL(res, import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.xml'));
+    expect(files.length).toBeGreaterThan(4);
+    for (const file of files) {
+      for (const comment of read(res + file.replace(/\\/g, '/')).matchAll(/<!--([\s\S]*?)-->/g)) {
+        expect(comment[1].includes('--') || comment[1].endsWith('-'), file).toBe(false);
+      }
+    }
   });
 });
