@@ -10,6 +10,9 @@ also rewrites `android/` unless told to write elsewhere: generate into an
 empty folder, as that document says, or put `android/` back afterwards
 (`git checkout -- icons/android`).
 
+The iOS pictures are square and opaque, the tile's black to the corners:
+iOS rounds an icon itself.
+
 `android/` is the Android app's launcher icon: the installed web app's icon
 (`web/public/icons/icon-maskable-512.png`) as an adaptive icon, with a
 one-colour layer for Android's themed icons. The Android build copies it

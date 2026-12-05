@@ -60,7 +60,9 @@ function icoLayers(file) {
 }
 
 // icon.icns: pictures one after another, each under a four-letter type.
-// These types are the 16 and 32 px ones.
+// These types are the 16 and 32 px ones. `tauri icon` writes the pictures in
+// an order that changes from run to run, so they are sorted here: the same
+// pictures always make the same file.
 const ICNS_SMALL = new Set(['is32', 's8mk', 'il32', 'l8mk', 'icp4', 'icp5', 'ic11']);
 function icnsParts(file) {
   const parts = [];
@@ -74,6 +76,7 @@ function icnsParts(file) {
   const parts = icnsParts(await readFile(join(large, 'icon.icns'))).map((part) =>
     ICNS_SMALL.has(part.type) ? pick(from, (s) => s.type === part.type, `${part.type} picture in icon.icns`) : part,
   );
+  parts.sort((a, b) => (a.type < b.type ? -1 : 1));
   const body = Buffer.concat(parts.map((part) => part.data));
   const head = Buffer.alloc(8);
   head.write('icns', 'latin1');

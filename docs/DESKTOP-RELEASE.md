@@ -123,15 +123,17 @@ After changing either drawing, generate each into an empty folder, from
 `shells/tauri`, then let the script put the two sets together in `icons/`:
 
 ```
-npx --prefix ../../web tauri icon app-icon.svg -o <an empty folder>
-npx --prefix ../../web tauri icon app-icon-small.svg -o <another empty folder>
+npx --prefix ../../web tauri icon app-icon.svg --ios-color "#0e1013" -o <an empty folder>
+npx --prefix ../../web tauri icon app-icon-small.svg --ios-color "#0e1013" -o <another empty folder>
 node icons/small-sizes.mjs <the first folder> <the second folder>
 ```
 
-The script leaves `icons/android/` alone. Without `-o`, `tauri icon`
-overwrites it. After a change to `app-icon-small.svg`, also copy
-`icons/32x32.png` to `web/public/icons/icon-32.png`: the installed web app
-uses the same picture.
+`--ios-color` is the tile's black: an iOS icon has no transparency, and
+the tool fills the corners outside the rounded tile with white unless told
+otherwise. The script leaves `icons/android/` alone. Without `-o`,
+`tauri icon` overwrites it. After a change to `app-icon-small.svg`, also
+copy `icons/32x32.png` to `web/public/icons/icon-32.png`: the installed web
+app uses the same picture.
 
 ## Not done yet: signing and updates
 
