@@ -54,7 +54,7 @@ if (useHttps) {
   const cert = path.join(certDir, 'cert.pem');
   if (!fs.existsSync(key) || !fs.existsSync(cert)) {
     console.error(`missing ${key} or ${cert}; create them with:\n` +
-      `  openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=neptune-vault-bench" ` +
+      `  openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=neptune-onyx-bench" ` +
       `-addext "subjectAltName=IP:<pc-ip>,DNS:localhost" -keyout ${key} -out ${cert}`);
     process.exit(1);
   }

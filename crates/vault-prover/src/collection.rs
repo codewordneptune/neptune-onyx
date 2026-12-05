@@ -74,12 +74,12 @@ pub fn num_sub_proofs(witness: &PrimitiveWitness) -> usize {
 /// Prove one claim.
 ///
 /// Only the post-delta proof system (claim version 8) is shipped. Claims for
-/// earlier rule sets need the legacy Triton VM, which neither Neptune Vault
+/// earlier rule sets need the legacy Triton VM, which neither Neptune Onyx
 /// nor neptune-core 0.19 carries.
 fn produce(program: Program, claim: &Claim, nondeterminism: NonDeterminism) -> Result<VmProof> {
     if claim.version < triton_vm::proof::CURRENT_VERSION {
         bail!(
-            "claim version {} needs the pre-delta prover, which Neptune Vault does not ship",
+            "claim version {} needs the pre-delta prover, which Neptune Onyx does not ship",
             claim.version
         );
     }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Neptune Vault",
+  "productName": "Neptune Onyx",
   "version": "../../web/package.json",
   "identifier": "org.useneptune.vault",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Neptune Vault",
+        "title": "Neptune Onyx",
         "width": 1180,
         "height": 760,
         "minWidth": 360,
@@ -38,7 +38,7 @@
     "category": "Finance",
     "shortDescription": "A Neptune Cash wallet",
     "longDescription": "A Neptune Cash wallet that keeps your keys on this device. Only the node you set learns about your wallet.",
-    "publisher": "Neptune Vault",
-    "copyright": "Neptune Vault contributors"
+    "publisher": "Neptune Onyx",
+    "copyright": "Neptune Onyx contributors"
   }
 }

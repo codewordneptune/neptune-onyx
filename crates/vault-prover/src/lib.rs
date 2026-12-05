@@ -1,4 +1,4 @@
-//! ProofCollection proving for Neptune Vault.
+//! ProofCollection proving for Neptune Onyx.
 //!
 //! The Rust core in [`collection`] runs natively and in the browser. The
 //! wasm-bindgen surface below is what the web app's prover worker calls.

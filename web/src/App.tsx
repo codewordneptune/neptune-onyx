@@ -94,11 +94,11 @@ export function App() {
   }, [pathname]);
 
   // The title names the screen, so a tab, the window list and a screen
-  // reader all say where the app is, not only "Neptune Vault".
+  // reader all say where the app is, not only "Neptune Onyx".
   const hasWallet = Boolean(account);
   useEffect(() => {
     const name = screenName(pathname, hasWallet, locked, account);
-    document.title = name ? `${name} · Neptune Vault` : 'Neptune Vault';
+    document.title = name ? `${name} · Neptune Onyx` : 'Neptune Onyx';
   }, [pathname, hasWallet, locked, account]);
 
   // A new screen takes focus at its heading (every screen has an h2, some
@@ -262,7 +262,7 @@ export function App() {
   const brand = (
     <>
       <Logo size={26} />
-      <span className={DESKTOP ? 'sr-only' : 'vault-wordmark'}>Neptune Vault</span>
+      <span className={DESKTOP ? 'sr-only' : 'vault-wordmark'}>Neptune Onyx</span>
     </>
   );
 
@@ -293,7 +293,7 @@ export function App() {
             <Group gap={6} wrap="nowrap">
               <h1 className="vault-brand">
                 {showTabs ? (
-                  <Link to="/" className="vault-brand-link" aria-label="Neptune Vault, Home">
+                  <Link to="/" className="vault-brand-link" aria-label="Neptune Onyx, Home">
                     {brand}
                   </Link>
                 ) : (

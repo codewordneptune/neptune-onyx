@@ -50,7 +50,7 @@ wasm-opt = [
 ]
 
 [features]
-# Neptune Vault: profiler compiled in (phase timings from the bench page).
+# Neptune Onyx: profiler compiled in (phase timings from the bench page).
 # Dependents force `no_profile` on when it is a default feature, so it is
 # removed from the defaults here. jemalloc stays: it only applies on Linux
 # and macOS, where it is upstream's choice for proving.
@@ -60,7 +60,7 @@ no_profile = []
 
 [lib]
 name = "triton_vm"
-crate-type = ["rlib"] # Neptune Vault: no cdylib (unhashed file name collides in native builds)
+crate-type = ["rlib"] # Neptune Onyx: no cdylib (unhashed file name collides in native builds)
 path = "src/lib.rs"
 
 [[example]]

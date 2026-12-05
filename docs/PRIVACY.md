@@ -3,7 +3,7 @@
 What this wallet keeps, what it sends and to whom, and what is public. The
 same text is shown in the app under Settings, About, Privacy statement; the
 app's copy (`web/src/content/privacy.ts`) is the reference and this file
-mirrors it. Last changed 2026-10-30.
+mirrors it. Last changed 2026-12-05.
 
 The desktop and Android apps show the same statement with a few sentences
 changed where they differ from a browser; those are marked below.
@@ -192,9 +192,10 @@ not load.)
 
 Passkeys are made and kept by your device or its platform account, under
 that platform's own rules, and the platform may sync them; yours is listed
-there as Neptune Vault followed by the wallet's network, such as Neptune
-Vault (main). The app keeps only the passkey's id and a key that
-is useless without it. Removing a wallet does not delete its passkey:
+there as Neptune Onyx followed by the wallet's network, such as Neptune
+Onyx (main), or as Neptune Vault if it was made before the app was
+renamed. The app keeps only the passkey's id and a key that is useless
+without it. Removing a wallet does not delete its passkey:
 delete it in your device's password settings.
 
 ## Your choices

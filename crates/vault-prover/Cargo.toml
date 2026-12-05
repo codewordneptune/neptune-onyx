@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 license = "MIT OR Apache-2.0"
-description = "ProofCollection proving for Neptune Vault, compiled to WebAssembly"
+description = "ProofCollection proving for Neptune Onyx, compiled to WebAssembly"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

@@ -1,4 +1,4 @@
-// Takes the README's screenshots from a running Neptune Vault: four phone
+// Takes the README's screenshots from a running Neptune Onyx: four phone
 // screens (Home, Receive, the send review, Settings) and Home on a wide
 // screen, all in the dark theme, as WebP files in this folder. Dark reads
 // well on both of GitHub's themes; light ones melt into its white page.

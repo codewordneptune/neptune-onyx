@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 license = "MIT OR Apache-2.0"
-description = "Reads QR codes for Neptune Vault: as WebAssembly in the browser, natively in the desktop and Android apps"
+description = "Reads QR codes for Neptune Onyx: as WebAssembly in the browser, natively in the desktop and Android apps"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

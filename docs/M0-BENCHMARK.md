@@ -239,7 +239,7 @@ Fix: a vendored twenty-first whose inverse uses the field norm,
 `a^{-1} = a^p * a^{p^2} / N(a)`, with no allocation. Same values, pinned by
 a test against the GCD version on 20,000 random elements. (Since 2026-10-01
 the app uses twenty-first 3.0.0, whose own inverse does not allocate
-either; Vault's patch and its test were removed, see
+either; Neptune Onyx's patch and its test were removed, see
 [crates/vendor/VENDOR.md](../crates/vendor/VENDOR.md).)
 
 Confirmation, same profiler build, 16 threads, no cache:

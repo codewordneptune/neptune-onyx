@@ -202,9 +202,9 @@ export function thirdPartyLicences(roots: string[], target: string, npmDirs: Ite
   }
 
   const out: string[] = [
-    'Third-party software in Neptune Vault',
+    'Third-party software in Neptune Onyx',
     '',
-    'Neptune Vault is licensed under MIT OR Apache-2.0 (LICENSE-MIT and',
+    'Neptune Onyx is licensed under MIT OR Apache-2.0 (LICENSE-MIT and',
     'LICENSE-APACHE in its source repository). It contains the software',
     'listed below, each under its own licence. The licence texts follow the',
     'lists, each text once, with the software it applies to; [n] marks which.',

@@ -1,4 +1,4 @@
-# Neptune Vault
+# Neptune Onyx
 
 A self-custodial wallet for [Neptune Cash](https://neptune.cash).
 
@@ -228,7 +228,7 @@ rather than in a browser's.
 
 ## Getting help
 
-- **Bugs:** [open an issue](https://github.com/codewordneptune/neptune-vault/issues).
+- **Bugs:** [open an issue](https://github.com/codewordneptune/neptune-onyx/issues).
   - Tap Copy details under Settings, About, Report a problem, and paste them
     into the issue, with what you did. They already name the network and the
     node.
@@ -319,7 +319,7 @@ Then:
 4. Send it coins from the node, and mine a block:
 
    ```bash
-   neptune-cli --data-dir <dir> --port 9799 send --accept-lustrations <app address> 10 0.1 vault on-chain on-chain
+   neptune-cli --data-dir <dir> --port 9799 send --accept-lustrations <app address> 10 0.1 onyx on-chain on-chain
    ```
 
    ```bash
@@ -404,7 +404,7 @@ cd shells/tauri && npx --prefix ../../web tauri build
 
 ## Licence
 
-Neptune Vault is licensed under either of
+Neptune Onyx is licensed under either of
 
 - the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), or
 - the MIT licence ([LICENSE-MIT](LICENSE-MIT)),
@@ -412,7 +412,7 @@ Neptune Vault is licensed under either of
 at your option.
 
 Unless you explicitly state otherwise, any contribution you submit for
-inclusion in Neptune Vault, as defined in the Apache-2.0 licence, is licensed
+inclusion in Neptune Onyx, as defined in the Apache-2.0 licence, is licensed
 as above, without any additional terms or conditions.
 
 Code from others keeps its own licence. The vendored crates in

@@ -49,7 +49,7 @@ address in the subject alternative names, and serve https:
 
 ```
 mkdir web/prover-bench/certs
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=neptune-vault-bench" -addext "subjectAltName=IP:<pc-ip>,DNS:localhost" -keyout web/prover-bench/certs/key.pem -out web/prover-bench/certs/cert.pem
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=neptune-onyx-bench" -addext "subjectAltName=IP:<pc-ip>,DNS:localhost" -keyout web/prover-bench/certs/key.pem -out web/prover-bench/certs/cert.pem
 node web/prover-bench/serve.cjs 4443 --https
 ```
 

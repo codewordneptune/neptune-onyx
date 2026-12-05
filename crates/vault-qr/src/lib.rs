@@ -1,4 +1,4 @@
-//! Reading QR codes for Neptune Vault: camera frames and pictures.
+//! Reading QR codes for Neptune Onyx: camera frames and pictures.
 //!
 //! One reader everywhere: rxing, a Rust port of ZXing, built from this
 //! source. The web app runs it as WebAssembly in the scanner's worker; the

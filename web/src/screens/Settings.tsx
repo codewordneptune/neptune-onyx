@@ -494,7 +494,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
     const slug = walletName(account).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const today = new Date();
     const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const fileName = `neptune-vault-${account.network}-${slug}-${localDate}.json`;
+    const fileName = `neptune-onyx-${account.network}-${slug}-${localDate}.json`;
     const text = JSON.stringify(file, null, 2);
     if (NATIVE) {
       // The system's Save dialog: the person chooses where it goes, and hears where it went.
@@ -873,7 +873,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
               <div className="vault-about-face">
                 <Logo size={56} />
                 <Text fz="xl" fw={600}>
-                  Neptune Vault
+                  Neptune Onyx
                 </Text>
                 <Text size="sm" c="dimmed">
                   Version {__APP_VERSION__} ({__APP_COMMIT__}), built {formatDate(Date.parse(__APP_BUILT_AT__))}

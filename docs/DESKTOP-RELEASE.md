@@ -80,7 +80,7 @@ folder:
 
 ```
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify <file> --repo codewordneptune/neptune-vault
+gh attestation verify <file> --repo codewordneptune/neptune-onyx
 ```
 
 On Windows, `Get-FileHash <file>` in PowerShell prints the SHA-256 to

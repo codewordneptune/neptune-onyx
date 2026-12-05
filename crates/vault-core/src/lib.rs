@@ -1,4 +1,4 @@
-//! Wallet core for Neptune Vault.
+//! Wallet core for Neptune Onyx.
 //!
 //! The Rust modules run natively (for tests) and in the browser. The
 //! wasm-bindgen surface at the bottom is what the web app's wallet worker

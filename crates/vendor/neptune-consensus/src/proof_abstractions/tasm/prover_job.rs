@@ -357,7 +357,7 @@ impl ProverJob {
         ))]
         let result = self.prove_out_of_process(rx).await;
 
-        // wasm32 (Neptune Vault): there is no external prover process and no
+        // wasm32 (Neptune Onyx): there is no external prover process and no
         // job queue in the browser. Proving goes through vault-prover, which
         // calls Triton VM directly. This path must never be reached.
         #[cfg(all(not(any(test, feature = "test-helpers")), target_arch = "wasm32"))]

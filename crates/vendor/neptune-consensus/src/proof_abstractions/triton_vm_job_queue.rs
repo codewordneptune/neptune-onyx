@@ -83,7 +83,7 @@ fn worker_runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
         // wasm32 has no OS threads for a multi-thread runtime; the queue is
-        // unused in Neptune Vault but must still link.
+        // unused in Neptune Onyx but must still link.
         #[cfg(not(target_arch = "wasm32"))]
         let mut builder = tokio::runtime::Builder::new_multi_thread();
         #[cfg(target_arch = "wasm32")]

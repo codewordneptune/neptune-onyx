@@ -12,7 +12,7 @@
 //!
 //! Failure to do so will result in compile errors.
 //
-// Changed by Neptune Vault on 2026-10-20: the error variants are kept in a
+// Changed by Neptune Onyx on 2026-10-20: the error variants are kept in a
 // BTreeMap, not a HashMap, so that every build emits them in the same order
 // (crates/vendor/VENDOR.md).
 //

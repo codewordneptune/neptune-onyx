@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Neptune Vault is built: the pieces and the seam
+This document describes how Neptune Onyx is built: the pieces and the seam
 between them, the wallet engine, storage and sealing, node communication,
 sending and proving, the app shell, and the facts about Neptune Cash that
 shaped the design. It is for contributors and security reviewers. Features,
@@ -197,6 +197,15 @@ operations.
 ## 3. Storage
 
 There are two databases, each with its own version.
+
+The app was first called Neptune Vault, and the names it stores or derives
+from keep `neptune-vault`: both databases, the HKDF salt and info strings,
+a log entry's seal, a backup file's `format`, the local storage keys and
+the locks. Renaming a database or a derivation string would make existing
+wallets, logs and backups unreadable. For the same reason the desktop and
+Android apps keep the identifier `org.useneptune.vault`, which names their
+data folder and the Android package, and the web app stays at
+vault.dev.useneptune.org, since a browser keeps storage per origin.
 
 IndexedDB `neptune-vault` (`web/src/storage/db.ts`) is at `DB_VERSION` 3:
 1 initial, 2 adds `contacts`, 3 re-keys coins to `hash:aocl_index`

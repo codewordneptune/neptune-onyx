@@ -25,7 +25,7 @@ export function ThirdPartyLicences() {
     <Paper>
       <Stack>
         <Text size="sm" c="dimmed">
-          Neptune Vault is open source, under MIT OR Apache-2.0. It is built from the software below, each under its own licence.
+          Neptune Onyx is open source, under MIT OR Apache-2.0. It is built from the software below, each under its own licence.
         </Text>
         {failed ? (
           <Text size="sm">The list could not be loaded. It is fetched when this page opens, so it needs a connection.</Text>
