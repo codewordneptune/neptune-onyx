@@ -651,16 +651,22 @@ h3.mantine-Title-root.vault-prose-heading {
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-weight: 600;
-  font-size: var(--v-fs-md);
-  letter-spacing: -0.01em;
 }
-/* The mark leads Home once a wallet is open. Its target reaches past the
-   26 px mark to a full tap without taking room in the bar's row. */
+/* The logo (components/Logo.tsx), in the text colour: dark on the light
+   palette, light on the dark one. */
+.vault-logo {
+  display: block;
+  flex: none;
+  color: var(--v-text);
+}
+/* The logo leads Home once a wallet is open. The link is 26 px tall
+   whichever drawing shows, and its target reaches past that to a full tap
+   without taking room in the bar's row. */
 .vault-brand-link {
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-height: 26px;
   gap: 10px;
   color: inherit;
   text-decoration: none;
@@ -2766,21 +2772,20 @@ html {
   background: transparent;
   border: 1px solid var(--v-warn-text);
 }
-/* Mark, name, Beta tag, a long wallet name, a test network and chevron
-   need about 478 px (measured): below 480 px the name is left to the mark,
-   as in the desktop app, and stays for screen readers, so the header keeps
-   to one row. The lock screen has no wallet menu, so it keeps the name. */
+/* The header draws the name where there is room for it and the stone alone
+   where there is not. Below 480 px the name, the Beta tag, a long wallet
+   name, a test network and the chevron do not share one row, so the stone
+   stands in, as in the desktop app. The lock screen has no wallet menu, so
+   it keeps the name. */
+.vault-brand-stone {
+  display: none;
+}
 @media (max-width: 479.98px) {
-  .vault-topbar:not(.vault-topbar-locked) .vault-wordmark {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+  .vault-topbar:not(.vault-topbar-locked) .vault-brand-stone {
+    display: block;
+  }
+  .vault-topbar:not(.vault-topbar-locked) .vault-brand-name {
+    display: none;
   }
 }
 

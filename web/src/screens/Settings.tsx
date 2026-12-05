@@ -871,7 +871,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
           <Paper>
             <Stack gap="md">
               <div className="vault-about-face">
-                <Logo size={56} />
+                <Logo kind="mark" size={56} />
                 <Text fz="xl" fw={600}>
                   Neptune Onyx
                 </Text>

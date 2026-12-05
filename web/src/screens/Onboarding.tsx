@@ -412,7 +412,7 @@ export function Onboarding() {
       {step === 'welcome' && !adding && (
         <div className="vault-welcome">
           <div className="vault-welcome-hero">
-            <Logo size={72} />
+            <Logo kind="mark" size={72} />
             <Title order={2} tabIndex={-1} className="vault-step-title">
               Neptune Onyx
             </Title>
