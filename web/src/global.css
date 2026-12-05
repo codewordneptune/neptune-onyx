@@ -2498,13 +2498,25 @@ html {
    of the screen, where a loading state is looked for, not the corner it
    happened to fall into. */
 /* While the app starts (index.html, then App.tsx until the wallet is looked
-   up): the mark in the middle of the page, on its colours, with a slow glow
-   behind it, where the phone app's splash leaves off. */
+   up): the mark in the middle, on the page colour alone, with a slow glow
+   behind it. The Android app's launch screen is this screen without the
+   glow (shells/tauri/android-res), so nothing changes between the two. */
 .vault-starting {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
+  background: var(--v-page);
+}
+/* Until the app's code has stamped the scheme on the root element, the
+   start screen takes the device's: the light palette's values. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-mantine-color-scheme]) {
+    --v-page: #edf1f6;
+    --v-page-end: #e4e9f0;
+    --v-text: #15202e;
+    --v-accent: #2b7de9;
+  }
 }
 .vault-starting-glow {
   position: relative;
