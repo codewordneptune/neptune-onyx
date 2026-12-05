@@ -132,6 +132,14 @@ absolute-index-set match. Coins are keyed
 `<utxo hash>:<aocl index>` (`coin_key`). `scan_mempool_kernel` does the same
 for one unmined kernel without advancing key indices.
 
+A guesser's reward comes without an announcement: the block's header names
+the key that gets it. When that is one of the wallet's keys, tried as far as
+for announcements, the scan adds the reward (`guesser_reward`): the block's
+last two addition records, one coin spendable at once and one time-locked
+for three years, with the block's hash where a payment has the sender's
+randomness. The key then counts as used. A block that leaves its guesser
+nothing adds no coins.
+
 The app reaches these through the ledger (the `scanBlocks`,
 `scanMempoolKernel`, `announcementFlags` and `absoluteIndexSets`
 operations, below), which take the coins, key counters and pending sends'
@@ -497,8 +505,11 @@ wallet's keys and `utxoindex_blockHeightsByAbsoluteIndexSets` for blocks that
 spent its coins, scans those one by one, and repeats while keys or coins turn
 up (at most 40 rounds). It hands over to the ordinary scan `RESTORE_HANDOVER`
 (10) blocks below the tip. The node learns the wallet's receiver identifiers
-and coins. Its progress is kept in the sealed log, so an interrupted restore
-carries on. A chain being rebuilt (`restore: 'rebuild'`) uses it too when
+and coins. The index cannot be asked which blocks a key guessed, so below the
+handover a fast restore finds a guesser's reward only in a block it scans
+for another reason, such as the composer's share paid to the same wallet; a
+scan from a block or a date finds them all. Its progress is kept in the
+sealed log, so an interrupted restore carries on. A chain being rebuilt (`restore: 'rebuild'`) uses it too when
 the node has the index, and otherwise scans from the start height. Import
 and rescan can also start from a date: `heightForDate` binary-searches
 `archival_getBlockHeader` timestamps.

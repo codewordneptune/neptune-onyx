@@ -8,12 +8,14 @@ use std::collections::HashSet;
 
 use anyhow::anyhow;
 use anyhow::Result;
+use neptune_consensus::block::block_kernel::BlockKernel;
 use neptune_consensus::proof_abstractions::tasm::program::TritonProgram;
 use neptune_consensus::transaction::transaction_kernel::TransactionKernel;
 use neptune_consensus::transaction::utxo::Utxo;
 use neptune_consensus::type_scripts::native_currency::NativeCurrency;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_mutator_set::addition_record::AdditionRecord;
+use neptune_mutator_set::commit;
 use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
 use neptune_primitives::announcement_flag::AnnouncementFlag;
 use neptune_primitives::difficulty_control::Difficulty;
@@ -25,6 +27,7 @@ use neptune_wallet::incoming_utxo::IncomingUtxoRecoveryData;
 use neptune_wallet::tasm_lib::prelude::Digest;
 use neptune_wallet::tasm_lib::prelude::Tip5;
 use neptune_wallet::tasm_lib::twenty_first::math::bfield_codec::BFieldCodec;
+use num_traits::Zero;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -219,7 +222,7 @@ pub fn scan_blocks(
         let height: u64 = kernel.header.height.into();
         let timestamp_ms = kernel.header.timestamp.0.value();
 
-        let (incoming, spent, next) = scan_kernel(
+        let (mut incoming, spent, next) = scan_kernel(
             account,
             &kernel.body.transaction_kernel,
             &addition_records,
@@ -231,6 +234,7 @@ pub fn scan_blocks(
             timestamp_ms,
         );
         next_key_indices = next;
+        incoming.extend(guesser_reward(account, block_hash, &kernel, &addition_records, &mut next_key_indices)?);
 
         working_unspent.retain(|u| !spent.contains(&u.hash));
         working_unspent.extend(incoming.iter().cloned());
@@ -261,6 +265,77 @@ pub fn scan_blocks(
         blocks: scanned,
         next_key_indices,
     })
+}
+
+/// The guesser's reward, when the block's header names one of this wallet's
+/// keys as its guesser: any kind, up to the lookahead. No announcement
+/// carries a reward. The header holds the key's lock script hash and
+/// receiver digest, and the block alone defines the two coins, one of them
+/// time-locked, as its last addition records.
+fn guesser_reward(
+    account: &mut Account,
+    block_hash: Digest,
+    kernel: &BlockKernel,
+    addition_records: &[AdditionRecord],
+    next_key_indices: &mut NextKeyIndices,
+) -> Result<Vec<StoredUtxo>> {
+    let header = &kernel.header;
+    let mut guesser = None;
+    'kinds: for kind in KeyKind::ALL {
+        for index in 0..=next_key_indices.get(kind) + KEY_LOOKAHEAD {
+            let key = account.key(kind, index);
+            // The key holds its lock script hash; the receiver digest costs a hash.
+            if key.lock_script_hash() == header.guesser_receiver_data.lock_script_hash
+                && header.was_guessed_by(&key.guesser_receiver_data())
+            {
+                guesser = Some((kind, index, key.privacy_preimage()));
+                break 'kinds;
+            }
+        }
+    }
+    let Some((key_kind, key_index, receiver_preimage)) = guesser else {
+        return Ok(Vec::new());
+    };
+    next_key_indices.mark_used(key_kind, key_index);
+
+    let coins = kernel
+        .guesser_fee_utxos()
+        .map_err(|e| anyhow!("block {} has invalid guesser fee records: {e:?}", header.height))?;
+    let first = addition_records.len().saturating_sub(coins.len());
+    let num_aocl_leafs_prior = kernel.body.num_aocl_leafs_prior();
+    let mut reward = Vec::new();
+    for (i, utxo) in coins.into_iter().enumerate() {
+        // The block hash stands in for the sender's randomness.
+        let addition_record = commit(Tip5::hash(&utxo), block_hash, receiver_preimage.hash());
+        if addition_records.get(first + i) != Some(&addition_record) || !utxo.all_type_script_states_are_valid() {
+            continue;
+        }
+        // A block that leaves its guesser nothing still makes two coins.
+        let Some(native_amount) = valid_amount(&utxo).filter(|amount| !amount.is_zero()) else {
+            continue;
+        };
+        let aocl_index = num_aocl_leafs_prior + (first + i) as u64;
+        reward.push(StoredUtxo {
+            hash: coin_key(Tip5::hash(&utxo), aocl_index),
+            commitment: addition_record.canonical_commitment.to_hex(),
+            amount_nau: amount::to_nau_string(native_amount),
+            amount: amount::format(native_amount),
+            key_kind,
+            key_index,
+            release_date_ms: utxo.release_date().map(|t| t.0.value()),
+            confirmed_height: header.height.into(),
+            confirmed_block: block_hash.to_hex(),
+            confirmed_timestamp_ms: header.timestamp.0.value(),
+            own_build_height: None,
+            recovery: IncomingUtxoRecoveryData {
+                utxo,
+                sender_randomness: block_hash,
+                receiver_preimage,
+                aocl_index,
+            },
+        });
+    }
+    Ok(reward)
 }
 
 /// What a coin holds, when a valid transaction could carry it: each
