@@ -770,9 +770,12 @@ page keeps clear of them through `--v-safe-*` in `global.css`, the larger
 of `env(safe-area-inset-*)` and what `app_insets` measures, because the
 web view reports them as 0 or wrongly before version 140
 (`web/src/app/systemBars.ts`). A pull down from the
-top of Home syncs (`web/src/app/pullToSync.ts`). The window and the web view
-start in the app's navy (`shells/tauri/tauri.android.conf.json`, and the
-theme `android-test.yml` patches in), so the launch is not white. There is
+top of Home syncs (`web/src/app/pullToSync.ts`). The launch screen is the
+page's start screen without its glow, and the window behind the see-through
+web view draws the same until the page paints
+(`shells/tauri/android-res`, `shells/tauri/tauri.android.conf.json`, and the
+theme and activity lines `android-test.yml` patches in;
+[ANDROID.md](ANDROID.md)). There is
 no update notice, no close guard and no passkey unlock. Saving a file (backup
 export, History's spreadsheet) and a native screen wake lock are still
 missing ([ANDROID.md](ANDROID.md)).

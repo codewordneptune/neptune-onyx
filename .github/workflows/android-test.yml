@@ -78,12 +78,18 @@ jobs:
       # app's own: the camera, for the QR scanner (not required, so a phone
       # without one still installs it), the launcher icon, the web app's
       # icon as an adaptive icon (shells/tauri/icons/README.md), and the
-      # app's navy behind everything (the dark theme's page colour), so the
-      # launch screen and the moment before the page paints are never white.
-      # The web view's own background is in tauri.android.conf.json. And no
-      # Android backup: the wallet's data never leaves the phone in a cloud
-      # backup or a transfer to a new one, where its encrypted parts could be
-      # tried against password guesses offline (android-res/xml).
+      # launch screen. And no Android backup: the wallet's data never leaves
+      # the phone in a cloud backup or a transfer to a new one, where its
+      # encrypted parts could be tried against password guesses offline
+      # (android-res/xml).
+      #
+      # The launch screen is the app's own start screen (web/index.html): the
+      # mark on the page colour, in the phone's light or dark theme
+      # (android-res/drawable and values). The window behind the page draws
+      # the same, and the web view is see-through until the page paints
+      # (tauri.android.conf.json). So the activity takes the launch screen
+      # away at once, without Android's own animation, and nothing changes
+      # on the way to the page.
       - name: Android project
         working-directory: shells/tauri
         run: |
@@ -101,11 +107,17 @@ jobs:
           test -f gen/android/app/src/main/res/xml/data_extraction_rules.xml
           cp -r icons/android/. gen/android/app/src/main/res/
           ls gen/android/app/src/main/res/mipmap-anydpi-v26
+          test -f gen/android/app/src/main/res/drawable/launch_window.xml
           for themes in gen/android/app/src/main/res/values/themes.xml gen/android/app/src/main/res/values-night/themes.xml; do
-            sed -i 's|<!-- Customize your theme here. -->|<item name="android:windowBackground">#FF111923</item>|' "$themes"
-            grep -q 'android:windowBackground' "$themes"
+            sed -i 's|^\( *\)<!-- Customize your theme here. -->|\1<item name="android:windowBackground">@drawable/launch_window</item>\n\1<item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/launch_ground</item>\n\1<item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/launch_mark</item>\n\1<item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>|' "$themes"
+            test "$(grep -c 'launch_' "$themes")" -eq 3
+            grep -q 'icon_preferred' "$themes"
             cat "$themes"
           done
+          activity=$(find gen/android/app/src/main/java -name MainActivity.kt)
+          sed -i 's|^\( *\)super.onCreate(savedInstanceState)$|&\n\1if (android.os.Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove() }|' "$activity"
+          grep -q 'setOnExitAnimationListener' "$activity"
+          cat "$activity"
 
       - name: Build
         working-directory: shells/tauri

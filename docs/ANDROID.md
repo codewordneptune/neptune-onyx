@@ -30,11 +30,24 @@ A high-trust app that needs no personal registration with Google:
 - **The app's own parts of the Android project.** The workflow generates the
   project on each run, then adds the camera permission for the QR scanner,
   the launcher icon from `shells/tauri/icons/android` (the web app's icon,
-  as an adaptive icon), and the app's navy as the window's background, so
-  the launch screen is navy rather than white in a light system theme. The
-  web view starts navy too (`shells/tauri/tauri.android.conf.json`), until
-  the page paints. Everything else is Tauri's default. Not yet tried on a
-  phone.
+  as an adaptive icon), and the launch screen. Everything else is Tauri's
+  default. Not yet tried on a phone.
+- **The launch screen.** What Android shows from the tap on the icon is the
+  app's own start screen without its glow: the mark, 64 dp in the middle,
+  on the page colour, in the phone's light or dark theme
+  (`shells/tauri/android-res/drawable` and `values`). The window behind the
+  page draws the same and the web view is see-through until the page paints
+  (`shells/tauri/tauri.android.conf.json`), so the activity takes the launch
+  screen away at once, without Android's own animation, and nothing changes
+  on the way to the page. The start screen in turn stands on the page
+  colour alone and takes the device's theme before the app's code runs
+  (`.vault-starting` in `web/src/global.css`). A test holds the three
+  drawings to one mark, size and colours
+  (`web/src/components/startScreen.test.ts`). Someone who set the app to
+  the other theme than the phone's sees one change of colour at the start.
+  Android draws a launch drawing from a smaller picture, so the mark's
+  edges may be a touch softer there than on the page. Before Android 12 the
+  window's background is the launch screen. Not yet tried on a phone.
 - **No Android backup.** The same patch sets `android:allowBackup="false"`
   and adds data extraction rules
   (`shells/tauri/android-res/xml/data_extraction_rules.xml`) that leave the
