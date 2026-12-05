@@ -112,9 +112,9 @@ npx --prefix ../../web tauri build
 ## The app icon
 
 The desktop icons (the files at the top of `shells/tauri/icons`, and
-`ios/`) are generated from `shells/tauri/app-icon.svg`: the brand mark in
-the light accent (`#7db4f5`) on a navy tile, light enough to read at
-taskbar size. The Android launcher icon in `icons/android/` has its own
+`ios/`) are generated from `shells/tauri/app-icon.svg`: the Onyx mark in
+white on a black tile, its letters 68% of the tile across. The Android
+launcher icon in `icons/android/` has its own
 source; see [shells/tauri/icons/README.md](../shells/tauri/icons/README.md).
 
 After changing `app-icon.svg`, generate into an empty folder, from

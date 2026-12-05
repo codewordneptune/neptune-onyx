@@ -13,9 +13,10 @@ empty folder, as that document says, or put `android/` back afterwards
 one-colour layer for Android's themed icons. The Android build copies it
 into the Android project it generates.
 
-`android-source/` holds what it is made from: the web app icon's gradient
-without the mark, the mark from `web/public/favicon.svg` at 47.5 of 108 dp
-(inside Android's 66 dp safe circle), and the mark in white. `icon.json`
+`android-source/` holds what it is made from: the web app icon's black
+without the mark, the mark (`web/public/icons/README.md`) 44 of 108 dp
+across, so its corners stay inside Android's 66 dp safe circle, and the
+mark in pure white. `icon.json`
 lists the three layers and, for the plain launcher icons Android shows
 where it has no adaptive ones, the web app's `icon-512.png`. To make
 `android/` again, from `shells/tauri`:
