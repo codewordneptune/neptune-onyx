@@ -4,7 +4,7 @@
     "windows": [
       {
         "title": "Neptune Onyx",
-        "backgroundColor": "#111923"
+        "transparent": true
       }
     ]
   }

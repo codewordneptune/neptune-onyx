@@ -651,16 +651,22 @@ h3.mantine-Title-root.vault-prose-heading {
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-weight: 600;
-  font-size: var(--v-fs-md);
-  letter-spacing: -0.01em;
 }
-/* The mark leads Home once a wallet is open. Its target reaches past the
-   26 px mark to a full tap without taking room in the bar's row. */
+/* The logo (components/Logo.tsx), in the text colour: dark on the light
+   palette, light on the dark one. */
+.vault-logo {
+  display: block;
+  flex: none;
+  color: var(--v-text);
+}
+/* The logo leads Home once a wallet is open. The link is 26 px tall
+   whichever drawing shows, and its target reaches past that to a full tap
+   without taking room in the bar's row. */
 .vault-brand-link {
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-height: 26px;
   gap: 10px;
   color: inherit;
   text-decoration: none;
@@ -2492,13 +2498,25 @@ html {
    of the screen, where a loading state is looked for, not the corner it
    happened to fall into. */
 /* While the app starts (index.html, then App.tsx until the wallet is looked
-   up): the mark in the middle of the page, on its colours, with a slow glow
-   behind it, where the phone app's splash leaves off. */
+   up): the mark in the middle, on the page colour alone, with a slow glow
+   behind it. The Android app's launch screen is this screen without the
+   glow (shells/tauri/android-res), so nothing changes between the two. */
 .vault-starting {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
+  background: var(--v-page);
+}
+/* Until the app's code has stamped the scheme on the root element, the
+   start screen takes the device's: the light palette's values. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-mantine-color-scheme]) {
+    --v-page: #edf1f6;
+    --v-page-end: #e4e9f0;
+    --v-text: #15202e;
+    --v-accent: #2b7de9;
+  }
 }
 .vault-starting-glow {
   position: relative;
@@ -2766,21 +2784,20 @@ html {
   background: transparent;
   border: 1px solid var(--v-warn-text);
 }
-/* Mark, name, Beta tag, a long wallet name, a test network and chevron
-   need about 478 px (measured): below 480 px the name is left to the mark,
-   as in the desktop app, and stays for screen readers, so the header keeps
-   to one row. The lock screen has no wallet menu, so it keeps the name. */
+/* The header draws the name where there is room for it and the stone alone
+   where there is not. Below 480 px the name, the Beta tag, a long wallet
+   name, a test network and the chevron do not share one row, so the stone
+   stands in, as in the desktop app. The lock screen has no wallet menu, so
+   it keeps the name. */
+.vault-brand-stone {
+  display: none;
+}
 @media (max-width: 479.98px) {
-  .vault-topbar:not(.vault-topbar-locked) .vault-wordmark {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+  .vault-topbar:not(.vault-topbar-locked) .vault-brand-stone {
+    display: block;
+  }
+  .vault-topbar:not(.vault-topbar-locked) .vault-brand-name {
+    display: none;
   }
 }
 

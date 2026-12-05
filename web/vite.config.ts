@@ -175,6 +175,9 @@ export default defineConfig(({ mode }) => ({
         display: 'standalone',
         start_url: '/',
         icons: [
+          // The stone alone, for a taskbar or a title bar: the larger icons'
+          // four letters do not survive being scaled down to that.
+          { src: 'icons/icon-32.png', sizes: '32x32', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },

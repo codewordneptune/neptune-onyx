@@ -1,20 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- The desktop app icon: the brand mark in the app's light accent on the
-       page's navy, as a full-bleed rounded tile. Source for `tauri icon`. -->
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#22344d"/>
-      <stop offset="1" stop-color="#0d131c"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.08" cy="0.06" r="0.6">
-      <stop offset="0" stop-color="#5ca3ff" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#5ca3ff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="512" height="512" rx="113" fill="url(#tile)"/>
-  <rect width="512" height="512" rx="113" fill="url(#glow)"/>
-  <g fill="#7db4f5" transform="translate(256 256) scale(1.901) translate(-150 -150.05)">
-    <path d="M98.3,223.9H73.2v-95.9c0-30.6,24.9-55.5,55.5-55.5s55.5,24.9,55.5,55.5v51.7h-25.1v-51.7c0-16.8-13.6-30.4-30.4-30.4s-30.4,13.6-30.4,30.4V223.9z"/>
-    <path d="M171.3,227.5c-30.6,0-55.5-24.9-55.5-55.5v-51.7h25.1v51.7c0,16.8,13.6,30.4,30.4,30.4s30.4-13.6,30.4-30.4V76.1h25.1v95.9C226.8,202.6,201.9,227.5,171.3,227.5z"/>
-  </g>
+  <!-- The desktop app icon: the Onyx mark (web/src/components/Logo.tsx) in
+       white on black, as a full-bleed rounded tile. Source for `tauri icon`. -->
+  <rect width="512" height="512" rx="113" fill="#0e1013"/>
+  <path fill="#eceef1" transform="translate(67.805 67.805) scale(4.705)" d="M4.28 11.94A15 15 0 0 1 27.27 6.21ZM3.72 13.42L28.46 7.25A15 15 0 0 1 30.96 10.44L3.01 17.41A15 15 0 0 1 3.72 13.42ZM3.12 19.86L32.01 12.65A15 15 0 0 1 32.97 17L4.32 24.14A15 15 0 0 1 3.12 19.86ZM5.07 25.6L32.99 18.64A15 15 0 0 1 32.09 23.14L7.97 29.16A15 15 0 0 1 5.07 25.6ZM31.51 24.53A15 15 0 0 1 9.14 30.1ZM47 33L47 3L54.5 3L69.5 21.21L69.5 3L77 3L77 33L69.5 33L54.5 14.79L54.5 33ZM3 47L12.03 47L18 55.92L23.97 47L33 47L21.75 63.8L21.75 77L14.25 77L14.25 63.8ZM47 47L56.14 47L62 55.43L67.86 47L77 47L66.57 62L77 77L67.86 77L62 68.57L56.14 77L47 77L57.43 62Z"/>
 </svg>

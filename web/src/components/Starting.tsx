@@ -5,7 +5,7 @@ export function Starting() {
   return (
     <div className="vault-starting" role="status" aria-label="Starting">
       <span className="vault-starting-glow">
-        <Logo size={64} />
+        <Logo kind="mark" size={64} />
       </span>
     </div>
   );

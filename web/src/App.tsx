@@ -261,8 +261,9 @@ export function App() {
   const showTabs = Boolean(account) && !locked && pathname !== '/onboarding';
   const brand = (
     <>
-      <Logo size={26} />
-      <span className={DESKTOP ? 'sr-only' : 'vault-wordmark'}>Neptune Onyx</span>
+      <Logo kind="stone" size={26} className={DESKTOP ? undefined : 'vault-brand-stone'} />
+      {!DESKTOP && <Logo kind="name" size={19} className="vault-brand-name" />}
+      <span className="sr-only">Neptune Onyx</span>
     </>
   );
 
@@ -286,10 +287,12 @@ export function App() {
       <header className={`vault-topbar${account && locked ? ' vault-topbar-locked' : ''}${scrolled ? ' scrolled' : ''}`}>
         <Container size="xs" className="vault-topbar-inner">
           <Group justify="space-between" align="center">
-            {/* The desktop app's title bar already names it: the header keeps
-                the mark. On a narrow phone the name gives way too, to leave
-                the wallet pill room (global.css, .vault-wordmark), except on
-                the lock screen, which has no pill. */}
+            {/* The header shows the name, drawn with the stone as its O. The
+                desktop app's title bar already names it, so its header keeps
+                the stone alone. On a narrow phone the name gives way to the
+                stone too, to leave the wallet pill room (global.css,
+                .vault-brand-stone), except on the lock screen, which has no
+                pill. */}
             <Group gap={6} wrap="nowrap">
               <h1 className="vault-brand">
                 {showTabs ? (
