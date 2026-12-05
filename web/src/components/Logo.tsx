@@ -1,9 +1,9 @@
 // The app's logo is three drawings of one idea, a disc of banded onyx: the
-// stone on its own for small sizes, the name with the stone as its O, and
-// the mark, the four letters in a square, where the logo is large. Each is
-// the stone between its bands and the letters as one path, so it sits on
-// any background. Decorative: the name in text beside it is the accessible
-// one.
+// stone on its own, for small sizes and wherever the name stands with it in
+// text; the name with the stone as its O; and the mark, the four letters in
+// a square, where the logo stands alone. Each is the stone between its
+// bands and the letters as one path, so it sits on any background.
+// Decorative: the name in text beside it is the accessible one.
 
 const ART = {
   stone: {
