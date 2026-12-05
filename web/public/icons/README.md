@@ -18,8 +18,12 @@ and Receive's arrows from Tabler (arrow-up-right, arrow-down-left) in
 `#eceef1`, drawn at four times their 24 px size with their stroke of 2, so
 96 px across the middle.
 
-The browser tab's icon is `public/favicon.svg`: the stone on its own,
-which stays clear at 16 px, where the four letters do not.
+Small sizes show the stone on its own, which stays clear at 16 px, where
+the four letters do not. The browser tab's icon is `public/favicon.svg`.
+`icon-32.png`, for the taskbar and title bar of the web app installed on a
+computer, is the stone on the same black tile: a copy of the desktop
+app's `shells/tauri/icons/32x32.png`
+(`docs/DESKTOP-RELEASE.md`, "The app icon").
 
 The Android app's launcher icon is made from these
 (`shells/tauri/icons/README.md`): after a change here, make it again.

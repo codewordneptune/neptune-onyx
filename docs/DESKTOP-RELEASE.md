@@ -112,20 +112,26 @@ npx --prefix ../../web tauri build
 ## The app icon
 
 The desktop icons (the files at the top of `shells/tauri/icons`, and
-`ios/`) are generated from `shells/tauri/app-icon.svg`: the Onyx mark in
-white on a black tile, its letters 68% of the tile across. The Android
-launcher icon in `icons/android/` has its own
-source; see [shells/tauri/icons/README.md](../shells/tauri/icons/README.md).
+`ios/`) are generated from two drawings in `shells/tauri`, both white on a
+black tile. `app-icon.svg` is the Onyx mark, its letters 68% of the tile
+across. `app-icon-small.svg` is the stone on its own, 70% across, for every
+picture of 32 px or less (a taskbar, a title bar), where the four letters
+blur. The Android launcher icon in `icons/android/` has its own source; see
+[shells/tauri/icons/README.md](../shells/tauri/icons/README.md).
 
-After changing `app-icon.svg`, generate into an empty folder, from
-`shells/tauri`, then copy everything except its `android/` folder over
-`icons/`:
+After changing either drawing, generate each into an empty folder, from
+`shells/tauri`, then let the script put the two sets together in `icons/`:
 
 ```
 npx --prefix ../../web tauri icon app-icon.svg -o <an empty folder>
+npx --prefix ../../web tauri icon app-icon-small.svg -o <another empty folder>
+node icons/small-sizes.mjs <the first folder> <the second folder>
 ```
 
-Without `-o`, the command also overwrites the Android icon.
+The script leaves `icons/android/` alone. Without `-o`, `tauri icon`
+overwrites it. After a change to `app-icon-small.svg`, also copy
+`icons/32x32.png` to `web/public/icons/icon-32.png`: the installed web app
+uses the same picture.
 
 ## Not done yet: signing and updates
 
