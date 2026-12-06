@@ -491,12 +491,15 @@ and, from 15 s in, the time left at the pace measured. A pass:
    rescan. A send whose confirming block was rolled back waits for a block
    again and is never expired by time.
 4. Fetches `wallet_getBlocks` in batches of 25, each scanned against the
-   hash it must follow. A batch that times out is halved, and grows back
-   after four that arrive; at one block the pass stops, and timed passes
-   then wait one to five minutes. A `NOT_LINKED` answer rolls back and
-   retries, at most three times. A node that sends no blocks short of its
-   own tip ends the pass with an error, so Home never says up to date below
-   the tip.
+   hash it must follow. While a batch is scanned the next one is already
+   asked for: one batch ahead, so still one request at a time. A batch
+   asked for ahead is dropped, and its request cut, when the scan ends up
+   somewhere else (a short answer, a rollback) or the pass ends. A batch
+   that times out is halved, and grows back after four that arrive; at one
+   block the pass stops, and timed passes then wait one to five minutes. A
+   `NOT_LINKED` answer rolls back and retries, at most three times. A node
+   that sends no blocks short of its own tip ends the pass with an error,
+   so Home never says up to date below the tip.
 5. Releases the coins of sends no block took in time (`expireSends`).
 
 Fast restore. With `restore: 'fast'` a pass asks
