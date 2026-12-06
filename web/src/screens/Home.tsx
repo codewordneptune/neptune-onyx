@@ -3,18 +3,19 @@
 import { ActionIcon, Button, Group, Menu, Paper, Select, Stack, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
 import { IconAlertCircle, IconArrowDownLeft, IconArrowUpRight, IconArrowsExchange, IconCheck, IconChevronRight, IconCircle, IconCircleCheck, IconCircleDot, IconClockPause, IconCopy, IconExternalLink, IconEye, IconEyeOff, IconHourglass, IconInfoCircle, IconRefresh, IconSearch, IconDownload, IconTable, IconWifiOff, IconX } from '@tabler/icons-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
 import { formatNau, NAU_PER_COIN, showBlock, showNau, useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
-import { coinAddressKey, addressKey, readLabels, type AddressLabels } from '../app/addressLabels';
+import { readLabels, type AddressLabels } from '../app/addressLabels';
+import { addressPhrase, coinsByKey, paidToKey, parseAddressKey, paymentCounts, receiptAddressKey, yourAddress } from '../app/addressPayments';
+import { useHistoryEntries } from '../app/historyEntries';
 import { EXPIRED_NOTE, handOver, mayStillGo, MEMPOOL_KEEPS_MS, removable, SEND_LIFETIME_MS, SEND_NOTE_MAX, type HandOver } from '../app/send';
 import { readReceivedNotes, receivedCoinOf, writeReceivedNote, type ReceivedNotes } from '../app/receivedNotes';
 import { readSentNotes, sentCoinOf, sentNoteOf, writeSentNote, type SentNotes } from '../app/sentNotes';
 import { usePendingSends } from '../app/pending';
-import { readSendDetails, withSendDetails } from '../app/sendDetails';
 import { fixedNau, useCountUp } from '../app/countUp';
 import { Amount, Figure, speakNau } from '../components/Amount';
 import { Avatar } from '../components/Avatar';
@@ -22,7 +23,7 @@ import { Spoken, spokenText } from '../components/Spoken';
 import { QUOTE_OLD_MS, useQuote } from '../app/price';
 import { fiatOf, fiatParts } from '../util/fiat';
 import type { StoredUtxo } from '../backend/types';
-import { walletName, type AccountRecord, type ContactRecord, type HistoryRecord, type SendDetails } from '../storage/db';
+import { walletName, type AccountRecord, type ContactRecord, type HistoryRecord } from '../storage/db';
 import { MoreButton } from '../components/MoreButton';
 import { csvDate, historyCsv, type CsvRow } from '../util/historyCsv';
 import { InstallNudge } from '../components/InstallNudge';
@@ -36,7 +37,7 @@ import { PULL_READY_PX, usePullToSync } from '../app/pullToSync';
 import { LINKS } from '../app/links';
 import { abbreviateAddress } from '../util/address';
 import { useCopied } from '../util/clipboard';
-import { coinKeyOfReceipt, groupHistory, type HistoryEntry } from '../util/history';
+import { coinKeyOfReceipt, type HistoryEntry } from '../util/history';
 import { INCOMING_KEY_PREFIX } from '../wallet/mempool';
 import { arrivals, type Listed } from '../util/arrivals';
 import { dayAhead, dayKey, dayLabel, formatAbout, formatDate, formatDateTime, formatTime, timeAgo, whenInSentence } from '../util/time';
@@ -115,12 +116,6 @@ export function Home() {
   const balanceText = hidden ? '••••' : counted && counted.decimals !== null ? fixedNau(counted.nau, counted.decimals) : showNau(headlineNau);
   const fiat = quote ? fiatParts(fiatOf(counted?.nau ?? headlineNau, NAU_PER_COIN, quote.price), quote.currency) : null;
 
-  // What a backup file kept of the sends a restore finds only as coins that went.
-  const [sendDetails, setSendDetails] = useState<SendDetails[]>([]);
-  useEffect(() => {
-    if (!account) return;
-    void readSendDetails(services.core, services.accounts.engine, account.id).then(setSendDetails, () => setSendDetails([]));
-  }, [services, account]);
   // The person's notes on payments received, by the coin each brought.
   const [receivedNotes, setReceivedNotes] = useState<ReceivedNotes>({});
   useEffect(() => {
@@ -134,7 +129,7 @@ export function Home() {
     void readSentNotes(services.core, services.accounts.engine, account.id).then(setSentNotes, () => setSentNotes({}));
   }, [services, account]);
   // One entry per transaction, with the recipient named when it is a contact.
-  const entries = groupHistory(withSendDetails(history, sendDetails), utxos).map((e) =>
+  const entries = useHistoryEntries().map((e) =>
     e.kind === 'sent' && e.record.status === 'pending' && toSelf(e.record) ? { ...e, kind: 'self' as const, shownNau: BigInt(e.record.feeNau ?? '0') } : e,
   );
   // A payment that arrives while History is in view slides in with a brief
@@ -166,11 +161,15 @@ export function Home() {
     if (!account) return;
     void readLabels(services.core, services.accounts.engine, account.id).then(setLabels, () => setLabels({}));
   }, [services, account, history.length]);
+  const coins = useMemo(() => coinsByKey(utxos), [utxos]);
+  /** Which of this wallet's addresses a payment came in through. */
+  const addressKeyOf = (h: HistoryRecord): string | null => receiptAddressKey(h, coins);
   const labelOf = (h: HistoryRecord): string | null => {
-    if (h.kind !== 'received') return null;
-    const key = h.keyKind !== undefined && h.keyIndex !== undefined ? addressKey(h.keyKind, h.keyIndex) : coinAddressKey(utxos.find((u) => u.hash === coinKeyOfReceipt(h))?.stored);
+    const key = addressKeyOf(h);
     return key ? (labels[key] ?? null) : null;
   };
+  // How many payments each address received, for the way from one payment to the others.
+  const paidCounts = paymentCounts(entries, coins);
   // The newest block the wallet knows of, for counting confirmations.
   const tipHeight = Math.max(sync?.tipHeight ?? 0, sync?.syncedHeight ?? 0);
   const blocksSince = (h: HistoryRecord): number | null => (h.status === 'confirmed' && h.height !== null && tipHeight >= h.height ? tipHeight - h.height : null);
@@ -215,6 +214,31 @@ export function Home() {
   // Send's "Give up on this send" lands here, naming the send.
   const location = useLocation();
   const giveUpAsked = (location.state as { giveUp?: string } | null)?.giveUp;
+  // History narrowed to the payments one of this wallet's addresses
+  // received: an address's count on Receive lands here naming it, and a
+  // payment's details lead to the others. It holds for the wallet it was
+  // asked in.
+  const paidToAsked = (location.state as { paidTo?: unknown } | null)?.paidTo;
+  const [narrowedTo, setNarrowedTo] = useState<{ accountId: string; key: string } | null>(() =>
+    account && typeof paidToAsked === 'string' && parseAddressKey(paidToAsked) ? { accountId: account.id, key: paidToAsked } : null,
+  );
+  const paidTo = narrowedTo && narrowedTo.accountId === account?.id ? narrowedTo.key : null;
+  const showPaidTo = (key: string | null) => {
+    setNarrowedTo(key && account ? { accountId: account.id, key } : null);
+    // The list under the heading is another one now: the heading comes into view and takes the focus.
+    setTimeout(() => {
+      historyTitle.current?.scrollIntoView({ block: 'start' });
+      historyTitle.current?.focus({ preventScroll: true });
+    }, 0);
+  };
+  useEffect(() => {
+    if (paidToAsked === undefined) return;
+    // Asked once: coming back to this screen later shows all of History.
+    navigate(location.pathname, { replace: true, state: null });
+    if (paidTo !== null) showPaidTo(paidTo);
+    // On arrival only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!giveUpAsked || !loaded) return;
     const row = history.find((h) => h.kind === 'sent' && h.txid === giveUpAsked);
@@ -641,9 +665,13 @@ export function Home() {
   };
   // The quick filters under the search field: a move to yourself is money out too, and waiting is anything a block has yet to confirm.
   const inListing = (e: HistoryEntry) => (listing === 'all' ? true : listing === 'waiting' ? e.record.status === 'pending' : listing === 'received' ? e.kind === 'received' : e.kind !== 'received');
-  const narrowed = sought !== '' || (searching && listing !== 'all');
-  const listedEntries = narrowed ? entries.filter((e) => inListing(e) && (!sought || matches(e))) : entries.slice(0, shown);
-  const listingWord = listing === 'all' ? '' : ` ${listing}`;
+  const narrowed = paidTo !== null || sought !== '' || (searching && listing !== 'all');
+  // One address's payments take the place of the quick filters: all of them are payments received.
+  const inAddress = (e: HistoryEntry) => paidToKey(e, coins) === paidTo;
+  const listedEntries = narrowed ? entries.filter((e) => (paidTo !== null ? inAddress(e) : inListing(e)) && (!sought || matches(e))) : entries.slice(0, shown);
+  const listingWord = paidTo !== null || listing === 'all' ? '' : ` ${listing}`;
+  // What the address received in all, beside the count; one payment's amount is on its row.
+  const paidToTotal = paidTo !== null && !hidden && listedEntries.length > 1 ? ` · ${showNau(listedEntries.reduce((sum, e) => sum + e.shownNau, 0n))} NPT in all` : '';
   const withQuery = sought ? ` with “${query.trim()}”` : '';
   // The listed entries by calendar day, in the order they come (newest
   // first): a heading says the day once, and each row keeps only its time.
@@ -660,6 +688,8 @@ export function Home() {
     const r = e.record;
     const several = severalOf(e);
     const addresses = several ? several.map((p) => p.recipient) : e.kind !== 'received' && r.recipient ? [r.recipient] : [];
+    // A payment received says which of this wallet's addresses it came through, by its number: its name is the column before.
+    const through = e.kind === 'received' ? addressKeyOf(r) : null;
     const unmoved = notSent(e) || mayGo(e);
     const state =
       r.status === 'confirmed'
@@ -680,7 +710,7 @@ export function Home() {
       type: e.kind === 'received' ? 'Received' : e.kind === 'self' ? 'Moved to yourself' : 'Sent',
       state,
       who: whoOf(e) ?? '',
-      address: addresses.join(' '),
+      address: through ? `Your ${addressPhrase(through)}` : addresses.join(' '),
       amount: formatNau(e.kind === 'received' ? e.shownNau : BigInt(r.amountNau)),
       fee: e.kind !== 'received' && r.feeNau ? formatNau(BigInt(r.feeNau)) : null,
       total: unmoved ? '0' : formatNau(e.netNau),
@@ -1051,33 +1081,47 @@ export function Home() {
             </Group>
           )}
         </div>
-        {searching && (
+        {(searching || paidTo !== null) && (
           <Stack gap={6}>
-            <TextInput
-              ref={searchRef}
-              aria-label="Search History"
-              placeholder="Name, note, amount or address"
-              leftSection={<IconSearch size={16} />}
-              value={query}
-              onChange={(e) => setQuery(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') closeSearch();
-              }}
-              rightSection={
-                <ActionIcon variant="subtle" size="lg" className="vault-tap" aria-label="Close search" onClick={closeSearch}>
-                  <IconX size={18} />
-                </ActionIcon>
-              }
-            />
-            <div className="vault-filter-chips" role="group" aria-label="Show">
-              {LISTINGS.map(([value, name]) => (
-                <UnstyledButton key={value} className="vault-filter-chip" aria-pressed={listing === value} onClick={() => setListing(value)}>
-                  {name}
+            {searching && (
+              <TextInput
+                ref={searchRef}
+                aria-label="Search History"
+                placeholder="Name, note, amount or address"
+                leftSection={<IconSearch size={16} />}
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') closeSearch();
+                }}
+                rightSection={
+                  <ActionIcon variant="subtle" size="lg" className="vault-tap" aria-label="Close search" onClick={closeSearch}>
+                    <IconX size={18} />
+                  </ActionIcon>
+                }
+              />
+            )}
+            {paidTo !== null ? (
+              // The chip says whose payments these are, and takes the narrowing away.
+              <div className="vault-filter-chips">
+                <UnstyledButton className="vault-filter-chip vault-filter-chip-clear" aria-pressed aria-label={`Only payments to ${yourAddress(paidTo, labels).replace(/^Your/, 'your')}. Show all of History`} onClick={() => showPaidTo(null)}>
+                  <span>
+                    Paid to <bdi>{labels[paidTo] ?? addressPhrase(paidTo)}</bdi>
+                  </span>
+                  <IconX size={14} aria-hidden />
                 </UnstyledButton>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="vault-filter-chips" role="group" aria-label="Show">
+                {LISTINGS.map(([value, name]) => (
+                  <UnstyledButton key={value} className="vault-filter-chip" aria-pressed={listing === value} onClick={() => setListing(value)}>
+                    {name}
+                  </UnstyledButton>
+                ))}
+              </div>
+            )}
             <Text size="sm" c="dimmed" role="status">
-              {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${withQuery}` : ''}
+              {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${withQuery}${paidToTotal}` : ''}
             </Text>
           </Stack>
         )}
@@ -1279,7 +1323,24 @@ export function Home() {
                 {detail.kind === 'sent' && <ReceiptRow total label={detail.ownPayments.length > 0 ? 'Left this wallet' : 'Total'} figure={amount(detail.shownNau)} />}
               </div>
             )}
-            {labelOf(detail.record) && <DetailRow label="Paid to" value={`Your address for ${labelOf(detail.record)}`} isolate />}
+            {/* Which of this wallet's addresses it was paid to, named or not, and the way to the others that address received. */}
+            {(() => {
+              const key = addressKeyOf(detail.record);
+              if (!key) return null;
+              const count = paidCounts.get(key) ?? 0;
+              const more =
+                count > 1 && paidTo !== key && paidToKey(detail, coins) === key
+                  ? {
+                      label: count === 2 ? 'See both payments to it' : `See all ${count} payments to it`,
+                      onSelect: () => {
+                        setDetail(null);
+                        if (searching) closeSearch();
+                        showPaidTo(key);
+                      },
+                    }
+                  : undefined;
+              return <DetailRow label="Paid to" value={yourAddress(key, labels)} isolate more={more} />;
+            })()}
             {lockOf(detail.record) !== null && (
               <DetailRow label="Spendable from" value={`${formatDateTime(lockOf(detail.record) as number)}. The sender set this date; confirmations do not bring it forward.`} />
             )}
@@ -1607,7 +1668,7 @@ function SendSteps({ sentAt, stuck, again, handed, checkedAt }: { sentAt: number
 }
 
 /** A label and its value in the detail sheet; long values wrap and can be copied. */
-function DetailRow({ label, value, mono, copy, copyName, href, abbreviate, isolate }: { label: string; value: string; mono?: boolean; copy?: string; copyName?: string; href?: string; abbreviate?: boolean; isolate?: boolean }) {
+function DetailRow({ label, value, mono, copy, copyName, href, abbreviate, isolate, more }: { label: string; value: string; mono?: boolean; copy?: string; copyName?: string; href?: string; abbreviate?: boolean; isolate?: boolean; more?: { label: string; onSelect: () => void } }) {
   // Long values (a generation address is about 3,500 characters) show
   // abbreviated with a toggle; copying always takes the full value.
   const [full, setFull] = useState(false);
@@ -1652,6 +1713,11 @@ function DetailRow({ label, value, mono, copy, copyName, href, abbreviate, isola
           className="vault-tap-link vault-tap-link-start"
         >
           {full ? 'Hide full address' : 'Show full address'}
+        </UnstyledButton>
+      )}
+      {more && (
+        <UnstyledButton onClick={more.onSelect} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
+          {more.label}
         </UnstyledButton>
       )}
     </div>
