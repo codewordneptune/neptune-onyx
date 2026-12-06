@@ -2712,6 +2712,10 @@ html {
   margin: 0 calc(-1 * var(--mantine-spacing-md));
   max-width: none;
 }
+/* A request's note is one line more under the code. */
+.vault-qr-full-code-noted {
+  width: min(100vw, calc(100dvh - 205px));
+}
 .vault-qr-full-code img {
   display: block;
   width: 100%;
@@ -2721,10 +2725,25 @@ html {
      squares uneven in width, which is worse for a scanner than soft edges. */
 }
 .vault-qr-full-caption {
+  max-width: 100%;
   color: #15202e;
   font-family: var(--mantine-font-family-monospace);
-  /* What it is on one line, the address on the next, neither broken. */
-  white-space: pre-line;
+}
+/* What a request asks for, over the address, in the text face as in the
+   box on Receive. Its note keeps to one line. */
+.vault-qr-full-asks,
+.vault-qr-full-note {
+  display: block;
+  font-family: var(--mantine-font-family);
+}
+.vault-qr-full-asks {
+  font-weight: 600;
+}
+.vault-qr-full-note {
+  color: #5a6a7e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vault-qr-full-title,
 .vault-qr-full-subtitle {
@@ -3781,6 +3800,15 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   font-weight: 600;
   color: var(--v-text);
   overflow-wrap: anywhere;
+}
+/* A request's note, under what it asks for: one line, cut where the box ends. */
+.vault-address-note {
+  display: block;
+  font-size: var(--v-fs-sm);
+  color: var(--v-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vault-address-text {
   font-family: var(--mantine-font-family-monospace);
