@@ -1259,7 +1259,6 @@ export function Send() {
       </span>
     );
   };
-  const p = sendJob?.progress.proving;
   const proving = sendJob?.progress.stage === 'proving';
   // The prover reports only between sub-proofs, which take minutes, so the
   // elapsed time shown is the wall clock since proving started (kept on the
@@ -1278,14 +1277,13 @@ export function Send() {
 
   if (running && sendJob) {
     // The review's composition, kept while the send is made: who, ringed by
-    // the proving work done, and how much, then one line on what is
+    // a turning line while it is made, and how much, then one line on what is
     // happening and how long is left, and the steps. Stop is quiet, at the
     // foot. The sent moment takes the same places, so nothing moves when it
     // comes.
     const request = sendJob.request;
     const stage = sendJob.progress.stage;
     const handing = stage === 'confirming' || stage === 'offline' || stage === 'submitting';
-    const percent = proving && p ? Math.round(100 * (p.work ?? p.index / p.total)) : null;
     // Time left from this device's last proof, until the proof runs past it.
     const left = estimate !== null && provingSeconds < estimate ? estimate - provingSeconds : null;
     const line = proving ? `Proving on this device · ${left !== null ? `${formatAbout(left)} left` : `${formatDuration(provingSeconds)} so far`}` : stage === 'offline' ? 'Offline: it goes to the node once you are back online' : handing ? 'Handing it to the node' : PREPARING_SEND;
@@ -1300,7 +1298,7 @@ export function Send() {
           <div className="vault-send-result">
             <div className="vault-sent">
               <div className="vault-receipt vault-sent-what">
-                <SendRing progress={proving ? (percent ?? 0) / 100 : handing ? 1 : null}>{circleOf(sendJob.request, null)}</SendRing>
+                <SendRing whole={handing}>{circleOf(sendJob.request, null)}</SendRing>
                 <Text component="h3" fz="md" fw={600} tabIndex={-1} ref={runningTitle}>
                   Sending to <bdi>{whoOf(request)}</bdi>
                 </Text>
@@ -1310,7 +1308,7 @@ export function Send() {
                 <Text size="sm" c="dimmed" className="vault-tabular">
                   <Spoken text={line} />
                 </Text>
-                <SendProgressSteps stage={stage} percent={percent} />
+                <SendProgressSteps stage={stage} />
                 {/* Why the steps started over, when they did: a block arrived. */}
                 {sendJob.progress.note && <WarnLine mt={4}>{sendJob.progress.note}</WarnLine>}
               </div>
@@ -2138,16 +2136,17 @@ export function Send() {
 }
 
 /**
- * A ring round the recipient's circle while a send is made: it fills with
- * the proving work done, turns while there is no measure (`progress` null),
- * and once the node has the send closes, green, into the tick (`done`).
+ * A ring round the recipient's circle while a send is made: a part of it
+ * turns while the send is prepared and proved (how far a proof has got is
+ * not known), it stands whole while the node is handed the send (`whole`),
+ * and once the node has it closes, green, into the tick (`done`).
  */
-function SendRing({ progress = null, done = false, children }: { progress?: number | null; done?: boolean; children: ReactNode }) {
+function SendRing({ whole = false, done = false, children }: { whole?: boolean; done?: boolean; children: ReactNode }) {
   const r = 43;
   const length = 2 * Math.PI * r;
-  const shown = done ? 1 : (progress ?? 0.2);
+  const shown = done || whole ? 1 : 0.2;
   return (
-    <span className={`vault-send-ring${done ? ' done' : progress === null ? ' turning' : ''}`}>
+    <span className={`vault-send-ring${done ? ' done' : whole ? '' : ' turning'}`}>
       <svg viewBox="0 0 92 92" aria-hidden>
         <circle className="vault-send-ring-track" cx="46" cy="46" r={r} />
         <circle className="vault-send-ring-arc" cx="46" cy="46" r={r} strokeDasharray={length} strokeDashoffset={length * (1 - shown)} />
@@ -2162,11 +2161,11 @@ function SendRing({ progress = null, done = false, children }: { progress?: numb
  * Done steps say what was done, as the details sheet on Home does once the
  * node has the send; the one under way says what is happening.
  */
-function SendProgressSteps({ stage, percent = null, inBlock = null }: { stage: SendStage; percent?: number | null; inBlock?: number | null }) {
+function SendProgressSteps({ stage, inBlock = null }: { stage: SendStage; inBlock?: number | null }) {
   const at = inBlock !== null ? 4 : stage === 'planning' || stage === 'membership-proofs' || stage === 'building' ? 0 : stage === 'proving' ? 1 : stage === 'confirming' || stage === 'offline' || stage === 'submitting' ? 2 : 3;
   const steps: { done: string; now: string; when?: string; doneWhen?: string }[] = [
     { done: 'Coins chosen and checked', now: sendStageText(stage, true) },
-    { done: 'Signed and proved', now: 'Proving', when: percent !== null ? `${percent} %` : undefined },
+    { done: 'Signed and proved', now: 'Proving' },
     { done: 'Taken by the node', now: stage === 'offline' ? sendStageText(stage) : 'Handing it to the node' },
     { done: 'In a block', now: 'In a block', when: at === 3 ? 'usually within an hour' : 'within an hour', doneWhen: inBlock !== null ? `block ${showBlock(inBlock)}` : undefined },
   ];

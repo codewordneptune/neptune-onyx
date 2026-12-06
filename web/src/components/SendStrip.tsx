@@ -1,10 +1,10 @@
 // A slim strip under the header while a send is running, shown on every
 // screen including the lock screen, so a proof that continues after the
 // app was backgrounded stays visible: the send moment made small, with who,
-// how much and how far. Locked, it keeps who and how much to itself.
+// how much and what is being done. Locked, it keeps who and how much to itself.
 // Tapping it opens the Send screen.
 
-import { Progress, Text, UnstyledButton } from '@mantine/core';
+import { Text, UnstyledButton } from '@mantine/core';
 import { IconArrowUpRight, IconUser, IconUsers } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -39,7 +39,6 @@ export function SendStrip() {
 
   const { request, progress } = sendJob;
   const proving = progress.stage === 'proving';
-  const p = progress.proving;
   const first = request.payments[0]?.recipient.trim() ?? '';
   const others = request.payments.length - 1;
   const contact = others === 0 ? contacts.find((c) => c.address === first.toLowerCase()) : undefined;
@@ -51,7 +50,6 @@ export function SendStrip() {
   const estimate = proofEstimate(services.settings.lastProving, progress.inputs);
   const seconds = sendJob.provingSince ? Math.max(0, Math.round((Date.now() - sendJob.provingSince) / 1000)) : 0;
   const time = !proving ? null : estimate !== null && seconds < estimate ? `${formatAbout(estimate - seconds)} left` : `${formatDuration(seconds)} so far`;
-  const value = Math.round(p ? 100 * (p.work ?? p.index / p.total) : 3);
 
   // A region of its own, so it is found among the page's landmarks.
   return (
@@ -86,7 +84,8 @@ export function SendStrip() {
           )}
         </div>
         {progress.note && <WarnLine mt={6}>{progress.note}</WarnLine>}
-        <Progress value={value} size={3} radius={0} animated={!p} aria-label="Share of the send's work done" />
+        {/* How far a proof has got is not known, so nothing here counts: a mark runs while the send is worked on, and rests while it waits to be back online. */}
+        <span className={progress.stage === 'offline' ? 'vault-sendstrip-bar resting' : 'vault-sendstrip-bar'} aria-hidden />
       </UnstyledButton>
     </div>
   );

@@ -461,7 +461,7 @@ export class SendService {
         proving = this.useMockProofs
           ? { proofCollection: await this.core.mockProofCollection(built.witness), seconds: 0, memoryMb: 0, threads: 0 }
           : await this.prover.prove(
-              { witness: built.witness, network: this.network, blockHeight: confirmationHeight, threads: this.threads, inputs: plan.inputs.length },
+              { witness: built.witness, network: this.network, blockHeight: confirmationHeight, threads: this.threads },
               (p) => onProgress({ stage: 'proving', proving: p, note: again, inputs: plan.inputs.length }),
             );
       } catch (e) {
