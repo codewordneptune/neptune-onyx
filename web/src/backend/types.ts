@@ -378,12 +378,12 @@ export interface WalletCore {
 
 // ---------------------------------------------------------------------------
 // The prover. It takes a witness and returns a proof collection, and is the
-// slowest thing the wallet does, so its progress is reported as it goes.
+// slowest thing the wallet does. It reports as each sub-proof starts and
+// finishes; the first is most of the work, so the reports say which step a
+// failure was in and what memory it took, not how far along the proof is.
 // ---------------------------------------------------------------------------
 
 export interface ProveRequest {
-  /** How many inputs the transaction spends, to weight the progress bar; optional. */
-  inputs?: number;
   witness: Uint8Array;
   network: string;
   blockHeight: number;
@@ -394,8 +394,6 @@ export interface ProveProgress {
   index: number;
   total: number;
   name: string;
-  /** Share of the proving work finished, 0 to 1, by the measured cost of each sub-proof; not a time. */
-  work?: number;
   /** Seconds spent on finished sub-proofs so far. */
   elapsedSeconds: number;
   memoryMb: number;

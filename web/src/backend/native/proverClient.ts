@@ -7,7 +7,7 @@
 
 import { Channel } from '@tauri-apps/api/core';
 
-import { ProofCancelledError, totalWeight, weightOf } from '../proving';
+import { ProofCancelledError } from '../proving';
 import type { Prover, ProveOutcome, ProveProgress, ProveRequest } from '../types';
 import { call, fromBase64, toBase64 } from './bridge';
 
@@ -66,8 +66,6 @@ export class NativeProverClient implements Prover {
   private start(request: ProveRequest, onProgress: (p: ProveProgress) => void): Promise<ProveOutcome> {
     const started = performance.now();
     let threads = 0;
-    let doneWeight = 0;
-    let allWeight = 0;
     let elapsedMs = 0;
 
     const channel = new Channel<ProveEvent>();
@@ -75,16 +73,14 @@ export class NativeProverClient implements Prover {
       switch (event.kind) {
         case 'ready':
           threads = event.threads;
-          allWeight = totalWeight(event.total, request.inputs ?? 1);
-          onProgress({ index: 0, total: event.total, name: '', work: 0, elapsedSeconds: 0, memoryMb: 0, threads });
+          onProgress({ index: 0, total: event.total, name: '', elapsedSeconds: 0, memoryMb: 0, threads });
           break;
         case 'started':
-          onProgress({ index: event.index, total: event.total, name: event.name, work: doneWeight / allWeight, elapsedSeconds: elapsedMs / 1000, memoryMb: 0, threads });
+          onProgress({ index: event.index, total: event.total, name: event.name, elapsedSeconds: elapsedMs / 1000, memoryMb: 0, threads });
           break;
         case 'finished':
           elapsedMs += event.millis;
-          doneWeight += weightOf(event.name);
-          onProgress({ index: event.index + 1, total: event.total, name: event.name, work: Math.min(1, doneWeight / allWeight), elapsedSeconds: elapsedMs / 1000, memoryMb: event.memoryBytes / 1048576, threads });
+          onProgress({ index: event.index + 1, total: event.total, name: event.name, elapsedSeconds: elapsedMs / 1000, memoryMb: event.memoryBytes / 1048576, threads });
           break;
       }
     };

@@ -5,7 +5,7 @@ import { showInt } from '../../util/format';
 import { formatDuration } from '../../util/time';
 import type { ProveOutcome, ProveProgress, ProveRequest } from '../types';
 import type { ProveMessage } from './proverWorker';
-import { ProofCancelledError, totalWeight, weightOf } from '../proving';
+import { ProofCancelledError } from '../proving';
 
 export class ProverClient {
   private worker: Worker | null = null;
@@ -26,8 +26,6 @@ export class ProverClient {
     this.worker = worker;
     const started = performance.now();
     let threads = 0;
-    let doneWeight = 0;
-    let allWeight = 0;
     let elapsedMs = 0;
     // For the crash message: which sub-proof was running and the last memory reading.
     let current = { name: '', index: 0, total: 0 };
@@ -44,18 +42,16 @@ export class ProverClient {
         switch (data.kind) {
           case 'ready':
             threads = data.threads;
-            allWeight = totalWeight(data.total, request.inputs ?? 1);
-            onProgress({ index: 0, total: data.total, name: '', work: 0, elapsedSeconds: 0, memoryMb: 0, threads });
+            onProgress({ index: 0, total: data.total, name: '', elapsedSeconds: 0, memoryMb: 0, threads });
             break;
           case 'started':
             current = { name: data.name, index: data.index, total: data.total };
-            onProgress({ index: data.index, total: data.total, name: data.name, work: doneWeight / allWeight, elapsedSeconds: elapsedMs / 1000, memoryMb: 0, threads });
+            onProgress({ index: data.index, total: data.total, name: data.name, elapsedSeconds: elapsedMs / 1000, memoryMb: 0, threads });
             break;
           case 'finished':
             elapsedMs += data.millis;
             lastMemoryMb = data.memoryBytes / 1048576;
-            doneWeight += weightOf(data.name);
-            onProgress({ index: data.index + 1, total: data.total, name: data.name, work: Math.min(1, doneWeight / allWeight), elapsedSeconds: elapsedMs / 1000, memoryMb: data.memoryBytes / 1048576, threads });
+            onProgress({ index: data.index + 1, total: data.total, name: data.name, elapsedSeconds: elapsedMs / 1000, memoryMb: data.memoryBytes / 1048576, threads });
             break;
           case 'done':
             finish();
