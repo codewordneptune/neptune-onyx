@@ -29,7 +29,7 @@ import { fiatOfTyped, formatFiat } from '../util/fiat';
 import { nextKeyIndicesOf } from '../storage/db';
 import { abbreviateAddress, metaProblem, paymentQrPayload, paymentUri } from '../util/address';
 import { useCopied } from '../util/clipboard';
-import { groupDigits, showInt } from '../util/format';
+import { showInt } from '../util/format';
 import { KEY_LOOKAHEAD, type KeyKind } from '../backend/types';
 
 // Labelled by what the address is for; the protocol's name for the kind is
@@ -681,28 +681,30 @@ export function Receive() {
   // characters, which nobody reads, so the box shows it shortened, for
   // recognising it by its start and end.
   const addressCode = qr ? <QrCode src={qr} alt={`${KIND_LABELS[kind]} address QR code`} onOpen={() => { giveOut(kind, index); setEnlarged('address'); }} /> : !addressError && <QrPending />;
-  const boxWith = (asks: ReactNode) => (
+  const boxWith = (asks: ReactNode, note?: string) => (
     <>
       <div className="vault-address-box" onCopy={copyWhole}>
         {asks && <span className="vault-address-asks">{asks}</span>}
+        {note && <bdi className="vault-address-note">{note}</bdi>}
         <span className="vault-address-text">{address ? abbreviateAddress(address) : addressError ? 'No address' : 'Deriving the address…'}</span>
       </div>
       {addressError && <ErrorLine>Could not derive this address: {addressError}</ErrorLine>}
     </>
   );
   const addressBox = boxWith(null);
-  // Under a request's code, what it asks for over the address it carries,
-  // so that the two tabs' boxes tell their codes apart. The note is for the
-  // sender and stays out.
-  const requestBox = boxWith(
-    !requestInvalid && (requestNau || linkLabel) && (
+  // Under a request's code, what it carries over the address, so that the
+  // two tabs' boxes tell their codes apart: the amount and the name, then
+  // the note, cut to one line. The full-screen code says the same.
+  const requestAsks =
+    !requestInvalid && (requestNau || linkLabel) ? (
       <>
         {requestNau ? `${showNau(requestNau)} NPT` : null}
         {requestNau && linkLabel ? ' · ' : null}
         {linkLabel && <bdi>{linkLabel}</bdi>}
       </>
-    ),
-  );
+    ) : null;
+  const shownNote = requestInvalid ? undefined : linkNote;
+  const requestBox = boxWith(requestAsks, shownNote);
   // Its exposure cannot be taken back: read right before sharing.
   const viewingCaution = kind === 'viewing' && <Caution id="kind-note">{VIEWING_CAUTION}</Caution>;
   const addressActions = (
@@ -974,9 +976,10 @@ export function Receive() {
           title={enlarged === 'request' ? 'Payment request' : `${KIND_LABELS[kind]} address`}
           subtitle={enlarged === 'request' ? `${KIND_LABELS[kind]} address · ${KIND_PROTOCOL[kind]}` : KIND_PROTOCOL[kind]}
           // The title says what kind of address it is; under the code goes the
-          // address itself, and for a request the amount asked for above it.
-          caption={`${enlarged === 'request' && linkAmount ? `${groupDigits(linkAmount)} NPT
-` : ''}${address ? abbreviateAddress(address) : ''}`}
+          // address itself, and for a request what it asks for above it.
+          asks={enlarged === 'request' ? requestAsks : null}
+          note={enlarged === 'request' ? shownNote : undefined}
+          caption={address ? abbreviateAddress(address) : ''}
         />
       </Stack>
     </Paper>
