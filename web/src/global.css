@@ -3916,6 +3916,11 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   outline: 2px dashed var(--mantine-primary-color-filled);
   outline-offset: -6px;
 }
+/* In a sheet the line goes round the step, in the sheet's own padding. */
+.vault-drop-zone.vault-dropping {
+  outline-offset: 8px;
+  border-radius: 4px;
+}
 /* "Or drop it here" where a mouse can drag a file; "No file chosen" elsewhere. */
 .vault-drop-hint {
   display: none;

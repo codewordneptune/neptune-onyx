@@ -67,6 +67,9 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
   that can be sent after the fee and any other recipients.
 - Saved contacts. A typed or pasted address that is a contact shows its
   name; a name that came in a payment request is marked unverified.
+  Export the list as a spreadsheet (CSV) and import it on another device:
+  the import shows what it would add before it adds anything, and never
+  changes a contact you already have. The file is not encrypted.
 - Pay up to 10 recipients in one transaction, with one proof and one fee,
   and add a note for yourself that History keeps.
 - Scan a QR code with the camera, or from an image you choose or paste. In
@@ -118,7 +121,7 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
 | Platform | Status |
 |---|---|
 | Android, Chrome (installed web app) | Main target. Tested on a Galaxy S24, including Mainnet sends. |
-| Android app | In testing. Test builds by GitHub Actions, tested on a Galaxy S24, including a Mainnet send. Not released or signed for release yet. Saving a backup file or History's spreadsheet does not work in it yet; see [docs/ANDROID.md](docs/ANDROID.md). |
+| Android app | In testing. Test builds by GitHub Actions, tested on a Galaxy S24, including a Mainnet send. Not released or signed for release yet. Saving a backup file, History's spreadsheet or a contacts file does not work in it yet; see [docs/ANDROID.md](docs/ANDROID.md). |
 | iOS, Safari (installed web app) | Intended. Not tested yet. |
 | Desktop browsers | Work. Good for trying the app out. |
 | Windows desktop app | Builds and runs. Not signed yet. |

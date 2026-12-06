@@ -24,7 +24,7 @@ export interface CsvRow {
 
 export const CSV_HEADER = ['Date', 'Type', 'State', 'To or from', 'Address', 'Amount (NPT)', 'Fee (NPT)', 'Total (NPT)', 'Block', 'Note', 'Transaction'];
 
-function cell(value: string | number | null, figure = false): string {
+export function csvCell(value: string | number | null, figure = false): string {
   if (value === null) return '';
   let text = String(value);
   if (!figure && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
@@ -32,10 +32,10 @@ function cell(value: string | number | null, figure = false): string {
 }
 
 export function historyCsv(rows: CsvRow[]): string {
-  const lines = [CSV_HEADER.map((h) => cell(h)).join(',')];
+  const lines = [CSV_HEADER.map((h) => csvCell(h)).join(',')];
   for (const r of rows) {
     lines.push(
-      [cell(r.date), cell(r.type), cell(r.state), cell(r.who), cell(r.address), cell(r.amount, true), cell(r.fee, true), cell(r.total, true), cell(r.block, true), cell(r.note), cell(r.transaction)].join(','),
+      [csvCell(r.date), csvCell(r.type), csvCell(r.state), csvCell(r.who), csvCell(r.address), csvCell(r.amount, true), csvCell(r.fee, true), csvCell(r.total, true), csvCell(r.block, true), csvCell(r.note), csvCell(r.transaction)].join(','),
     );
   }
   return `﻿${lines.join('\r\n')}\r\n`;

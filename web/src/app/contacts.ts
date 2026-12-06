@@ -7,6 +7,25 @@ import type { ContactRecord, VaultDb } from '../storage/db';
 import { addressKindLabel } from '../util/address';
 import type { WalletCore } from '../backend/types';
 import type { EngineParts } from './engineParts';
+import type { FileContact } from '../util/contactsCsv';
+
+/** The longest name a contact takes from a file or a payment request. */
+const MAX_FILE_NAME = 80;
+/** The most rows one contacts file may hold: as many contacts as a backup file restores. */
+export const MAX_IMPORT_ROWS = 5000;
+
+/**
+ * What importing a contacts file would do, row by row, before anything is
+ * added. A contact that is here already is never changed by a file.
+ */
+export interface ImportPlan {
+  /** New to this wallet. `was` is the file's name for it, where that name was taken by a contact or by an earlier row. */
+  add: { row: number; name: string; address: string; was?: string; takenBy?: 'contact' | 'row' }[];
+  /** The address is a contact already, under `name`. `fileName` is the file's name for it, where it differs. */
+  known: { row: number; name: string; fileName?: string }[];
+  /** Left out: no name, no address, an address that is not valid on this network, or one an earlier row (`earlier`) has. */
+  refused: { row: number; name: string; address: string; why: 'no-name' | 'no-address' | 'invalid' | 'repeat'; earlier?: number }[];
+}
 
 /**
  * What makes two contact names the same name. A contact is picked by its
@@ -32,6 +51,18 @@ export function distinctNames<T extends { name: string }>(contacts: T[]): T[] {
     taken.add(nameKey(name));
     return { ...c, name };
   });
+}
+
+/** Whether a file's name for an address is the contact's own: the same name, or that name with the number an earlier import gave it. */
+function sameName(inFile: string, saved: string): boolean {
+  const [a, b] = [nameKey(inFile), nameKey(saved)];
+  const number = b.startsWith(`${a} (`) && b.endsWith(')') ? b.slice(a.length + 2, -1) : '';
+  return a === b || /^[0-9]+$/.test(number);
+}
+
+function newRecord(accountId: string, name: string, address: string, now: number): ContactRecord {
+  const id = crypto.randomUUID();
+  return { key: `${accountId}:${id}`, id, accountId, name, address, kind: addressKindLabel(address), createdAt: now, updatedAt: now };
 }
 
 export class ContactsService {
@@ -80,20 +111,54 @@ export class ContactsService {
     if (await this.findByAddress(accountId, cleanAddress)) throw new Error('This address is already saved');
     const namesake = await this.findByName(accountId, cleanName);
     if (namesake) throw new Error(`You already have a contact called "${namesake.name}". Give this one another name.`);
-    const id = crypto.randomUUID();
-    const now = Date.now();
-    const record: ContactRecord = {
-      key: `${accountId}:${id}`,
-      id,
-      accountId,
-      name: cleanName,
-      address: cleanAddress,
-      kind: addressKindLabel(cleanAddress),
-      createdAt: now,
-      updatedAt: now,
-    };
+    const record = newRecord(accountId, cleanName, cleanAddress, Date.now());
     await this.put(record);
     return record;
+  }
+
+  async planImport(accountId: string, rows: FileContact[]): Promise<ImportPlan> {
+    if (rows.length > MAX_IMPORT_ROWS) throw new Error(`This file has ${rows.length.toLocaleString('en-US')} rows. A contacts file can hold ${MAX_IMPORT_ROWS.toLocaleString('en-US')} at most.`);
+    const saved = await this.list(accountId);
+    const byAddress = new Map(saved.map((c) => [c.address, c]));
+    const savedNames = new Set(saved.map((c) => nameKey(c.name)));
+    const names = new Set(savedNames);
+    const rowOf = new Map<string, number>();
+    const network = this.networkName();
+    const plan: ImportPlan = { add: [], known: [], refused: [] };
+    for (const { row, ...read } of rows) {
+      const name = cleanText(read.name).slice(0, MAX_FILE_NAME).trim();
+      const address = read.address.trim().toLowerCase();
+      const earlier = rowOf.get(address);
+      const contact = byAddress.get(address);
+      if (!address) plan.refused.push({ row, name, address, why: 'no-address' });
+      else if (earlier !== undefined) plan.refused.push({ row, name, address, why: 'repeat', earlier });
+      else if (contact) {
+        rowOf.set(address, row);
+        plan.known.push({ row, name: contact.name, ...(name && !sameName(name, contact.name) ? { fileName: name } : {}) });
+      } else if (!(await this.core.isValidAddress(address, network))) plan.refused.push({ row, name, address, why: 'invalid' });
+      else if (!name) plan.refused.push({ row, name, address, why: 'no-name' });
+      else {
+        rowOf.set(address, row);
+        let free = name;
+        for (let n = 2; names.has(nameKey(free)); n++) free = `${name} (${n})`;
+        names.add(nameKey(free));
+        plan.add.push({ row, name: free, address, ...(free !== name ? { was: name, takenBy: savedNames.has(nameKey(name)) ? ('contact' as const) : ('row' as const) } : {}) });
+      }
+    }
+    return plan;
+  }
+
+  /** Adds what `planImport` lists to add, all of it or none; resolves to how many. */
+  async importRows(accountId: string, rows: FileContact[]): Promise<number> {
+    const now = Date.now();
+    const records = (await this.planImport(accountId, rows)).add.map((c) => newRecord(accountId, c.name, c.address, now));
+    if (records.length === 0) return 0;
+    if (this.inEngine(accountId)) await this.core.storeCommit!(accountId, records.map((contact) => ({ op: 'putContact' as const, contact })));
+    else {
+      const tx = this.db.transaction('contacts', 'readwrite');
+      await Promise.all([...records.map((record) => tx.store.put(record)), tx.done]);
+    }
+    return records.length;
   }
 
   async rename(key: string, name: string): Promise<void> {

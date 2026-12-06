@@ -764,8 +764,8 @@ Links leaving the app, and `window.open`, go to the system browser through
 `app_open_url`. F5, Ctrl+R and Ctrl+P are blocked; stray file drops are
 refused; the web view's context menu shows only in fields and over selected
 text. On the desktop, `web/src/App.tsx` adds Ctrl or Cmd with L (lock, after
-a running send), N (send) and 1 to 4 (tabs), and backups and History's
-spreadsheet go through the native Save dialog (not yet on Android). Passkey unlock depends on the web
+a running send), N (send) and 1 to 4 (tabs), and backups, History's
+spreadsheet and the contacts file go through the native Save dialog (not yet on Android). Passkey unlock depends on the web
 view and is reported as unavailable when it is not.
 
 Android app. The same shell, built with `tauri android` (`lib.rs` has the
@@ -791,8 +791,8 @@ web view draws the same until the page paints
 theme and activity lines `android-test.yml` patches in;
 [ANDROID.md](ANDROID.md)). There is
 no update notice, no close guard and no passkey unlock. Saving a file (backup
-export, History's spreadsheet) and a native screen wake lock are still
-missing ([ANDROID.md](ANDROID.md)).
+export, History's spreadsheet, the contacts file) and a native screen wake
+lock are still missing ([ANDROID.md](ANDROID.md)).
 
 ## 7. Build and test
 

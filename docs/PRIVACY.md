@@ -209,10 +209,11 @@ address names, the addresses you have given out, who each send paid with
 its amounts and fee, and your notes in them are encrypted with your
 password. Without it, anyone holding a file can still read its network,
 start block and date, and the file's name says the wallet's name and
-network. History can also be exported as a spreadsheet. That file is yours
-too, written where you save it and never uploaded, but it is not encrypted:
-anyone holding it can read the payments in it, with the addresses, the
-amounts and your notes.
+network. History can also be exported as a spreadsheet, and so can your
+contacts. Those files are yours too, written where you save them and never
+uploaded, but they are not encrypted: anyone holding one can read the
+payments in it, with the addresses, the amounts and your notes, or the
+names and addresses of your contacts.
 
 This statement describes the app as published under this version. If a
 later version changes what leaves the device, this page changes with it,
