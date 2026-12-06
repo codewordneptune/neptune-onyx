@@ -1,9 +1,9 @@
 // Contacts: saved recipients for this wallet. Add by paste or scan, rename,
-// remove, and start a send to one. A page of Settings (Settings.tsx), which
-// gives it its title and the way back.
+// remove, start a send to one, and carry the list to or from a file. A page
+// of Settings (Settings.tsx), which gives it its title and the way back.
 
 import { ActionIcon, Button, Group, Menu, Paper, Stack, Text, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconArrowUpRight, IconCopy, IconPencil, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
+import { IconArrowUpRight, IconCopy, IconDownload, IconFileUpload, IconPencil, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -14,15 +14,16 @@ import { Sheet } from '../components/Sheet';
 import { useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
 import { ownAddresses } from '../app/ownAddresses';
-import { ErrorLine } from '../components/Notice';
+import { Done, ErrorLine } from '../components/Notice';
 import { QrScanner } from '../components/QrScanner';
 import type { ContactRecord } from '../storage/db';
 import { abbreviateAddress, addressKindNote, parsePaymentText } from '../util/address';
 import { asPaymentText } from '../app/sharedLinks';
 import { copyText } from '../util/clipboard';
 import { networkLabel } from '../util/network';
+import { contactsCount, ExportContacts, ImportContacts } from './ContactsFile';
 
-export function ContactsPanel() {
+export function ContactsPanel({ onChanged }: { /** The number of contacts has changed. */ onChanged?: () => void }) {
   const { services, account } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
@@ -37,6 +38,9 @@ export function ContactsPanel() {
   const moreButtons = useRef(new Map<string, HTMLButtonElement>());
   const addRef = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
   const refocus = (key: string | null) => {
     setTimeout(() => (key ? moreButtons.current.get(key) : null)?.focus() ?? addRef.current?.focus(), 0);
   };
@@ -63,6 +67,7 @@ export function ContactsPanel() {
     }
     setRemoving(null);
     await load();
+    onChanged?.();
     refocus(next?.key ?? null);
   };
 
@@ -147,8 +152,50 @@ export function ContactsPanel() {
               </div>
             </div>
           )}
+          {/* The whole list out to a file or in from one: quiet, under the list. */}
+          {contacts !== null && account && (
+            <Group gap="xl">
+              <UnstyledButton
+                c="var(--v-accent-text)"
+                fz="sm"
+                className="vault-tap-link vault-tap-link-start vault-link-icon"
+                onClick={() => {
+                  setAdded(null);
+                  setImporting(true);
+                }}
+              >
+                <IconFileUpload size={16} aria-hidden />
+                Import contacts
+              </UnstyledButton>
+              {contacts.length > 0 && (
+                <UnstyledButton c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start vault-link-icon" onClick={() => setExporting(true)}>
+                  <IconDownload size={16} aria-hidden />
+                  Export contacts
+                </UnstyledButton>
+              )}
+            </Group>
+          )}
+          {added && (
+            <Done focusOnMount onClose={() => setAdded(null)}>
+              {added}
+            </Done>
+          )}
         </Stack>
       </Paper>
+
+      {account && contacts && <ExportContacts opened={exporting} onClose={() => setExporting(false)} account={account} contacts={contacts} />}
+      {account && (
+        <ImportContacts
+          opened={importing}
+          onClose={() => setImporting(false)}
+          account={account}
+          onAdded={(count, fileName) => {
+            setImporting(false);
+            setAdded(count > 0 ? `${contactsCount(count)} added from ${fileName}.` : `Nothing added from ${fileName}: its contacts are saved already.`);
+            void load().then(onChanged);
+          }}
+        />
+      )}
 
       <ContactForm
         opened={adding}
@@ -164,6 +211,7 @@ export function ContactsPanel() {
             return;
           }
           await load();
+          onChanged?.();
         }}
       />
 

@@ -209,12 +209,12 @@ export function Settings() {
   const cameFrom = from === 'send' ? 'Send' : from === 'home' ? 'Home' : null;
   // Side by side from here: a list of 360 px and a page of 600 px or so.
   const wide = useLayout(SETTINGS_SPLIT);
-  const [, setRevision] = useState(0);
+  const [revision, setRevision] = useState(0);
   const changed = useCallback(() => setRevision((n) => n + 1), []);
   if (section !== undefined && !isSection(section)) return <Navigate to="/settings" replace />;
   const current: SectionKey | null = isSection(section) ? section : wide ? 'backup' : null;
   const parent = current !== null ? PARENT_OF[current] : undefined;
-  const list = <SettingsList current={parent ?? current} lockMinutes={Math.round(lockTimeoutOf(services.settings.lockTimeoutMs) / 60_000)} currency={services.settings.fiatCurrency} />;
+  const list = <SettingsList current={parent ?? current} revision={revision} lockMinutes={Math.round(lockTimeoutOf(services.settings.lockTimeoutMs) / 60_000)} currency={services.settings.fiatCurrency} />;
   if (!current) {
     return (
       <Stack gap="md">
@@ -278,13 +278,14 @@ export function Settings() {
  * left alone, and only one wallet is ever open. Backup comes first (it carries the warning when nothing is
  * saved), expert rows come last, and removal stands alone, naming what goes.
  */
-function SettingsList({ current, lockMinutes, currency }: { current: SectionKey | null; lockMinutes: number; currency: string | undefined }) {
+function SettingsList({ current, revision, lockMinutes, currency }: { current: SectionKey | null; revision: number; lockMinutes: number; currency: string | undefined }) {
   const { services, account } = useApp();
   const { colorScheme } = useMantineColorScheme();
   const [contacts, setContacts] = useState<number | null>(null);
   useEffect(() => {
     if (account) void services.contacts.list(account.id).then((list) => setContacts(list.length), () => setContacts(null));
-  }, [services, account]);
+    // Counted again when a page says a value the list shows has changed.
+  }, [services, account, revision]);
   const backedUp = Boolean(account?.lastBackupAt || account?.backupConfirmed);
   const backup = account?.lastBackupAt ? `File saved ${formatDate(account.lastBackupAt)}` : account?.backupConfirmed ? 'Seed phrase written down' : 'Not backed up';
   // Every value is a current state: the node in use, not what the page holds.
@@ -618,7 +619,7 @@ function SettingsSections({ section }: { section: SectionKey }) {
 
   return (
     <OpenFormContext.Provider value={openFormValue}>
-      {section === 'contacts' && <ContactsPanel />}
+      {section === 'contacts' && <ContactsPanel onChanged={changed} />}
       {section === 'name' && <WalletCard />}
       {section === 'backup' && (
         <Paper>

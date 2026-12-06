@@ -97,9 +97,9 @@ A high-trust app that needs no personal registration with Google:
    stop here: the web app is the Android app. Done: 16 to 23 s against 97 s
    in Chrome on the same phone, so the plan goes on.
 2. **Fix what the test build lacks** (not done yet):
-   - Saving files: backup export, and History's spreadsheet. The shell writes
-     the file to the path the save dialog returns, and on Android that is a
-     content URI, not a path. Write through
+   - Saving files: backup export, History's spreadsheet and the contacts
+     file. The shell writes the file to the path the save dialog returns,
+     and on Android that is a content URI, not a path. Write through
      the Android file plugin instead. The save dialog is one of Android's
      own screens too, so the wallet must wait for it without locking.
    - Keep the screen on from the native side while a send is proved or a
