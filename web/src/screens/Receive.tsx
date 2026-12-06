@@ -9,7 +9,8 @@ import { IconArrowsMaximize, IconCheck, IconCopy, IconPencil, IconPlus, IconShar
 import { notifications } from '@mantine/notifications';
 import QRCode from 'qrcode';
 import { useMediaQuery } from '@mantine/hooks';
-import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
 import { PHONE, useLayout, WIDE } from '../app/layout';
@@ -22,6 +23,8 @@ import { ChoiceField } from '../components/ChoiceField';
 import { formatNau, showNau, useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
 import { ADDRESS_LABEL_MAX, addressKey, cleanLabel, coinAddressKey, markGiven, readGiven, readLabels, writeLabel, type AddressLabels } from '../app/addressLabels';
+import { coinsByKey, KIND_LABELS, paymentCounts } from '../app/addressPayments';
+import { useHistoryEntries } from '../app/historyEntries';
 import { coinKeyOfReceipt } from '../util/history';
 import { useQuote } from '../app/price';
 import { decimalsProblem } from '../util/amount';
@@ -32,13 +35,9 @@ import { useCopied } from '../util/clipboard';
 import { showInt } from '../util/format';
 import { KEY_LOOKAHEAD, type KeyKind } from '../backend/types';
 
-// Labelled by what the address is for; the protocol's name for the kind is
-// said at the end of its note and on the full-screen code, not in its label.
-const KIND_LABELS: Record<KeyKind, string> = {
-  generation: 'Standard',
-  ec_hybrid: 'Short',
-  viewing: 'View-only',
-};
+// A kind is labelled by what the address is for (KIND_LABELS); the
+// protocol's name for it is said at the end of its note and on the
+// full-screen code, not in its label.
 const KIND_PROTOCOL: Record<KeyKind, string> = {
   generation: 'Generation',
   ec_hybrid: 'EC hybrid',
@@ -117,6 +116,9 @@ const QR_OPTIONS = { type: 'image/png' as const, width: 1200, margin: 2, errorCo
 
 export function Receive() {
   const { services, account, history, utxos, checkIncoming, loaded } = useApp();
+  const navigate = useNavigate();
+  const entries = useHistoryEntries();
+  const coins = useMemo(() => coinsByKey(utxos), [utxos]);
   const hidden = services.settings.hideBalance ?? false;
   const [tab, setTab] = useState<Tab>('address');
   const wide = useLayout(WIDE);
@@ -450,21 +452,9 @@ export function Receive() {
   // never be looked at, and a payment to it never found, so none is offered.
   const used = account ? nextKeyIndicesOf(account)[kind] : 0;
   const furthest = used + KEY_LOOKAHEAD;
-  // How many payments came through each address, for its row in the list.
-  const payments = new Map<string, number>();
-  for (const u of utxos) {
-    const stored = u.stored as { own_build_height?: number | null } | undefined;
-    // Change and payments to oneself are not payments to the address.
-    if (stored?.own_build_height !== null && stored?.own_build_height !== undefined) continue;
-    const k = coinAddressKey(u.stored);
-    if (k) payments.set(k, (payments.get(k) ?? 0) + 1);
-  }
-  for (const h of history) {
-    if (h.kind === 'received' && h.status === 'pending' && h.keyKind !== undefined && h.keyIndex !== undefined) {
-      const k = addressKey(h.keyKind, h.keyIndex);
-      payments.set(k, (payments.get(k) ?? 0) + 1);
-    }
-  }
+  // How many payments came through each address, for its row in the list:
+  // a count of History's own entries, which the row's link then shows.
+  const payments = paymentCounts(entries, coins);
   // The list, for the type showing: its main address first, then each with
   // a name, a payment or given out, and the one showing.
   const listed = [
@@ -566,49 +556,59 @@ export function Receive() {
           const title = addressTitle(kind, i);
           // Only a new address is named; a main address named before can still lose its name.
           const nameable = i > 0;
-          // Who it is for leads when it has a name; its number and payments go beneath.
+          // Who it is for leads when it has a name, with its number beneath; one
+          // without a name has the way to name it there. The count of its payments
+          // ends the row, and leads to them: History, narrowed to this address.
           const number = i === 0 ? 'Main address' : `Address ${i}`;
-          const details = [name ? number : null, count === 0 ? null : count === 1 ? '1 payment' : `${count} payments`].filter(Boolean).join(' · ');
-          return (
-            <div key={k} className="vault-row vault-address-row">
+          const countText = count === 1 ? '1 payment' : `${count} payments`;
+          const countLink =
+            count > 0 ? (
+              <UnstyledButton onClick={() => navigate('/', { state: { paidTo: k } })} aria-label={`${countText} to ${name ? `your address for ${name}` : title}, show in History`} className="vault-address-link">
+                {countText}
+              </UnstyledButton>
+            ) : null;
+          const nameIt =
+            nameable && !name ? (
               <UnstyledButton
-                className="vault-address-show"
-                onClick={() => showIndex(i)}
-                aria-current={current || undefined}
+                onClick={() => setNaming({ kind, index: i })}
+                aria-label={`Name it, ${title}`}
+                className="vault-address-link"
                 ref={(el: HTMLButtonElement | null) => {
-                  if (el) rowButtons.current.set(k, el);
-                  else rowButtons.current.delete(k);
+                  if (el) nameButtons.current.set(k, el);
+                  else nameButtons.current.delete(k);
                 }}
               >
-                {/* The look of a radio, not one: the row is the button. */}
-                <Radio.Indicator checked={current} className="vault-address-radio" aria-hidden />
-                <span className="vault-address-title">
+                Name it
+              </UnstyledButton>
+            ) : null;
+          const under = name ? number : nameIt;
+          return (
+            <div key={k} className="vault-row vault-address-row vault-address-linked">
+              {/* The look of a radio, not one: the row is the button. */}
+              <Radio.Indicator checked={current} className="vault-address-radio" aria-hidden />
+              <span className="vault-address-title">
+                {/* The button is the name; it reaches over the whole row, under the links and the row's end (global.css). */}
+                <UnstyledButton
+                  className="vault-address-show"
+                  onClick={() => showIndex(i)}
+                  aria-current={current || undefined}
+                  ref={(el: HTMLButtonElement | null) => {
+                    if (el) rowButtons.current.set(k, el);
+                    else rowButtons.current.delete(k);
+                  }}
+                >
                   <Text span size="md" className="vault-row-title">
                     {name ? <bdi>{name}</bdi> : number}
                   </Text>
-                  {details && (
-                    <Text span display="block" size="sm" c="dimmed">
-                      {details}
-                    </Text>
-                  )}
-                </span>
-              </UnstyledButton>
-              <div className="vault-address-action">
-                {nameable && !name && (
-                  <UnstyledButton
-                    onClick={() => setNaming({ kind, index: i })}
-                    aria-label={`Name it, ${title}`}
-                    c="var(--v-accent-text)"
-                    fz="sm"
-                    className="vault-tap-link"
-                    ref={(el: HTMLButtonElement | null) => {
-                      if (el) nameButtons.current.set(k, el);
-                      else nameButtons.current.delete(k);
-                    }}
-                  >
-                    Name it
-                  </UnstyledButton>
+                </UnstyledButton>
+                {under && (
+                  <Text span display="block" size="sm" c="dimmed">
+                    {under}
+                  </Text>
                 )}
+              </span>
+              <div className="vault-address-action vault-address-ends">
+                {countLink}
                 {name && (
                   <Menu position="bottom-end">
                     <MoreButton

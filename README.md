@@ -84,6 +84,9 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
   to each on the explorer.
 - Search once History is long, by name, note, amount or address, and show
   only what was sent, received or is waiting.
+- The payments one of your addresses received, together: its count on
+  Receive leads to them, and a payment's details say which address it was
+  paid to.
 - Export History as a spreadsheet (CSV), all of it or one year, for
   bookkeeping. The file is not encrypted.
 - A note of your own on any send, and on any payment received once a block
