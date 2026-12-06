@@ -55,7 +55,7 @@ export function ContactPicker({ opened, onClose, onPick, slot = 0 }: { opened: b
         <UnstyledButton
           c="var(--v-accent-text)"
           fz="sm"
-          className="vault-tap-link vault-tap-link-start vault-link-icon"
+          className="vault-tap-link vault-tap-link-start vault-link-icon vault-pick-manage"
           onClick={() => {
             onClose();
             // In place of the sheet's own history entry, so Back from Contacts returns to Send.

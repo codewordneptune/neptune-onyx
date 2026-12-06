@@ -1456,6 +1456,11 @@ main :is(h2, h3)[tabindex='-1']:focus {
 .vault-row-button:active {
   background: var(--v-row-press);
 }
+/* The picker's way to Contacts is about the list, not one of its rows: it
+   stands as far below the last contact as the contacts stand apart. */
+.vault-tap-link.vault-pick-manage {
+  margin-top: calc((20px - var(--v-tap)) / 2 + 12px);
+}
 /* "Your addresses" rows: a button showing the address, and the row's menu
    button beside it, so the menu is not a button inside a button. The row
    runs edge to edge across the card, as the other lists do, widened by the
