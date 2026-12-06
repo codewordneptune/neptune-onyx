@@ -71,7 +71,7 @@ class FakeNode {
     }
     return this.canonical.has(digest);
   }
-  async getBlocksRaw(from: number, to: number, _unwanted?: AbortSignal): Promise<string> {
+  async getBlocksRaw(from: number, to: number): Promise<string> {
     this.getBlocksCalls.push([from, to]);
     return JSON.stringify({ jsonrpc: '2.0', id: 1, result: { blocks: await this.getBlocks(from, to) } });
   }
@@ -676,133 +676,6 @@ describe('sync engine', () => {
     const slow = await engine.syncOnce();
     expect([slow.phase, slow.nodeDown, slow.slow]).toEqual(['error', true, true]);
     expect(slow.message).toMatch(/too slow to reach from here/);
-  });
-
-  it('asks for the next batch while one is scanned, one request at a time and none past the tip', async () => {
-    const { node, core, engine } = await setup();
-    node.extendTo(14);
-    const fetchBlocks = node.getBlocksRaw.bind(node);
-    const asked: Array<[number, number]> = [];
-    let out = 0;
-    let mostOut = 0;
-    node.getBlocksRaw = async (from, to) => {
-      asked.push([from, to]);
-      out += 1;
-      mostOut = Math.max(mostOut, out);
-      await new Promise((r) => setTimeout(r, 5));
-      out -= 1;
-      return fetchBlocks(from, to);
-    };
-    // What the node had been asked for by the time each batch was scanned.
-    const askedByScan: Array<Array<[number, number]>> = [];
-    const scan = core.scanBlocks.bind(core);
-    core.scanBlocks = async (op) => {
-      askedByScan.push([...asked]);
-      return scan(op);
-    };
-
-    const result = await engine.syncOnce();
-    expect([result.phase, result.syncedHeight]).toEqual(['done', 14]);
-    expect(askedByScan).toEqual([
-      [[3, 6], [7, 10]],
-      [[3, 6], [7, 10], [11, 14]],
-      [[3, 6], [7, 10], [11, 14]],
-    ]);
-    expect(mostOut).toBe(1);
-    // Scanned in order, each batch held against the last block of the one before.
-    expect(core.expectations.map((e) => [e.from, e.to])).toEqual([[3, 6], [7, 10], [11, 14]]);
-    expect(core.expectations.slice(1).map((e) => e.prev_hash)).toEqual(['hash-6', 'hash-10']);
-  });
-
-  it('asks again, for fewer blocks, for a batch fetched ahead that the node was too slow to send', async () => {
-    const { node, core, engine } = await setup();
-    node.extendTo(14);
-    const fetchBlocks = node.getBlocksRaw.bind(node);
-    let calls = 0;
-    node.getBlocksRaw = async (from, to) => {
-      calls += 1;
-      if (calls === 2) {
-        node.getBlocksCalls.push([from, to]);
-        throw new NodeError('The node did not answer within 120 s.', 'timeout', 'wallet_getBlocks');
-      }
-      return fetchBlocks(from, to);
-    };
-    const result = await engine.syncOnce();
-    expect([result.phase, result.syncedHeight]).toEqual(['done', 14]);
-    expect(node.getBlocksCalls).toEqual([[3, 6], [7, 10], [7, 8], [9, 10], [11, 12], [13, 14]]);
-    expect(core.expectations.map((e) => [e.from, e.to])).toEqual([[3, 6], [7, 8], [9, 10], [11, 12], [13, 14]]);
-  });
-
-  it('drops the batch fetched ahead when the chain moves under the one before it', async () => {
-    const { node, core, engine } = await setup();
-    node.extendTo(8);
-    await engine.syncOnce();
-
-    // The reorganisation lands between the canonical check and the fetch.
-    node.forkAbove(6, 16);
-    node.staleCanonicalAnswers = 1;
-    node.getBlocksCalls = [];
-    core.expectations = [];
-    const fetchBlocks = node.getBlocksRaw.bind(node);
-    const cut = new Map<string, AbortSignal | undefined>();
-    node.getBlocksRaw = async (from, to, unwanted) => {
-      cut.set(`${from}-${to}`, unwanted);
-      return fetchBlocks(from, to);
-    };
-    const result = await engine.syncOnce();
-    expect([result.phase, result.syncedHeight]).toEqual(['done', 16]);
-    expect(node.getBlocksCalls).toEqual([[9, 12], [13, 16], [7, 10], [11, 14], [15, 16]]);
-    // The batch asked for ahead of the one that did not link was cut, and never scanned.
-    expect([...cut].filter(([, signal]) => signal?.aborted).map(([range]) => range)).toEqual(['13-16']);
-    expect(core.expectations.map((e) => [e.from, e.to])).toEqual([[9, 12], [7, 10], [11, 14], [15, 16]]);
-    const blocks = await view.getAllFromIndex('blocks', 'byAccountHeight', IDBKeyRange.bound(['acc', 0], ['acc', Infinity]));
-    expect(blocks.map((b) => b.hash)).toEqual(['hash-3', 'hash-4', 'hash-5', 'hash-6', ...Array.from({ length: 10 }, (_, i) => `fork-${i + 7}`)]);
-  });
-
-  it('goes on from where a short answer ended, not from the batch fetched ahead of it', async () => {
-    const { node, core, engine } = await setup();
-    node.extendTo(10);
-    const fetchBlocks = node.getBlocksRaw.bind(node);
-    const cut = new Map<string, AbortSignal | undefined>();
-    node.getBlocksRaw = async (from, to, unwanted) => {
-      cut.set(`${from}-${to}`, unwanted);
-      // The node sends two blocks of the first four asked for.
-      if (from === 3 && to === 6) {
-        node.getBlocksCalls.push([from, to]);
-        return JSON.stringify({ jsonrpc: '2.0', id: 1, result: { blocks: await node.getBlocks(3, 4) } });
-      }
-      return fetchBlocks(from, to);
-    };
-    const result = await engine.syncOnce();
-    expect([result.phase, result.syncedHeight]).toEqual(['done', 10]);
-    expect(node.getBlocksCalls).toEqual([[3, 6], [7, 10], [5, 8], [9, 10]]);
-    expect([...cut].filter(([, signal]) => signal?.aborted).map(([range]) => range)).toEqual(['7-10']);
-    expect(core.expectations.map((e) => [e.from, e.to, e.prev_hash]).slice(1)).toEqual([
-      [5, 8, 'hash-4'],
-      [9, 10, 'hash-8'],
-    ]);
-    const blocks = await view.getAllFromIndex('blocks', 'byAccountHeight', IDBKeyRange.bound(['acc', 0], ['acc', Infinity]));
-    expect(blocks.map((b) => b.height)).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
-  });
-
-  it('cuts the request made ahead when the pass ends on an error', async () => {
-    const { node, core, engine } = await setup();
-    node.extendTo(14);
-    const fetchBlocks = node.getBlocksRaw.bind(node);
-    const cut = new Map<string, AbortSignal | undefined>();
-    node.getBlocksRaw = async (from, to, unwanted) => {
-      cut.set(`${from}-${to}`, unwanted);
-      // The batch asked for ahead is still out when the scan before it fails.
-      if (from === 7) await new Promise((r) => unwanted?.addEventListener('abort', r));
-      return fetchBlocks(from, to);
-    };
-    core.scanBlocks = async () => {
-      throw new Error('the scan failed');
-    };
-    const result = await engine.syncOnce();
-    expect([result.phase, result.message]).toEqual(['error', 'the scan failed']);
-    expect(cut.get('7-10')?.aborted).toBe(true);
-    expect(await view.getAllFromIndex('blocks', 'byAccountHeight', IDBKeyRange.bound(['acc', 0], ['acc', Infinity]))).toEqual([]);
   });
 
   it('says a full storage is a full storage', async () => {

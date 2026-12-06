@@ -3,7 +3,7 @@
 // One pass: check the last scanned block is still canonical (roll back if
 // not), then fetch blocks in batches from the height after the last scanned
 // one, hand each batch to the wallet core to scan, and have the core write
-// down what it found. While a batch is scanned the next one is fetched.
+// down what it found.
 //
 // This file asks the node and keeps count. Every decision about the
 // wallet's coins, history and position is the engine's (the ledger), made
@@ -87,15 +87,6 @@ async function digest(text: string): Promise<string> {
  */
 const batchFor = new Map<string, number>();
 
-/** A batch of blocks the node has been asked for. */
-interface Asked {
-  from: number;
-  to: number;
-  answer: Promise<string>;
-  /** Not wanted any more: cut the request if it is still out. */
-  drop(): void;
-}
-
 /** Forget how slow a wallet's node was: the wallet was removed, or the tests start afresh. */
 export function forgetBatchSize(accountId?: string): void {
   if (accountId === undefined) batchFor.clear();
@@ -130,9 +121,8 @@ export class SyncEngine {
     private readonly accountId: string,
     options: SyncOptions = {},
   ) {
-    // Mainnet blocks are large (140 to 190 KB of JSON each): 25 make a
-    // batch of 3.5 to 5 MB, and two are held at a time, one being scanned
-    // and the next one fetched.
+    // Mainnet blocks are large (about 170 KB of JSON each); 25 keeps a
+    // batch under 5 MB on a phone.
     this.batchSize = options.batchSize ?? 25;
     this.keepBlocks = options.keepBlocks ?? 1000;
     this.onProgress = options.onProgress ?? (() => {});
@@ -194,8 +184,6 @@ export class SyncEngine {
   }
 
   private async pass(): Promise<SyncProgress> {
-    // The batch after the one being scanned, already asked for.
-    let ahead: Asked | null = null;
     try {
       const account = await this.db.get('accounts', this.accountId);
       if (!account) throw new Error('account not found');
@@ -243,28 +231,12 @@ export class SyncEngine {
       let unlinked = 0;
       let batch = batchFor.get(this.accountId) ?? this.batchSize;
       let good = 0;
-      const ask = (from: number): Asked => {
-        const to = Math.min(from + batch - 1, tip.height);
-        const unwanted = new AbortController();
-        const answer = this.node.getBlocksRaw(from, to, unwanted.signal);
-        // Heard when its turn comes; a batch dropped before that fails unheard.
-        answer.catch(() => undefined);
-        return { from, to, answer, drop: () => unwanted.abort() };
-      };
       while (height <= tip.height && !this.stopRequested) {
-        // What was asked ahead is used only where the scan now stands: a
-        // short answer or a rollback leaves it somewhere else.
-        if (ahead && ahead.from !== height) {
-          ahead.drop();
-          ahead = null;
-        }
-        const asked: Asked = ahead ?? ask(height);
-        ahead = null;
-        const to = asked.to;
+        const to = Math.min(height + batch - 1, tip.height);
         this.progress('scanning', height - 1, tip.height, undefined, { work: { done: Math.max(0, height - 1 - passStart), total: Math.max(1, tip.height - passStart) } });
         let blocksResponse: string;
         try {
-          blocksResponse = await asked.answer;
+          blocksResponse = await this.node.getBlocksRaw(height, to);
         } catch (e) {
           // Too slow to arrive in time: ask for fewer blocks at once, here
           // and on the passes that follow, rather than fetching the same
@@ -288,9 +260,6 @@ export class SyncEngine {
         // Asked to stop while the batch was in flight: leave it unwritten,
         // and say nothing, since whoever asked is about to start over.
         if (this.stopRequested) return { phase: 'scanning', syncedHeight: height - 1, tipHeight: tip.height };
-        // The next batch travels while this one is scanned. One ahead and
-        // no more: a second would not be scanned any sooner.
-        if (to < tip.height) ahead = ask(to + 1);
         let result;
         try {
           // Scanned against the wallet's coins and keys as they are now.
@@ -335,8 +304,6 @@ export class SyncEngine {
       const message = isStorageFull(raw) ? STORAGE_FULL : raw;
       const nodeDown = e instanceof NodeError && typeof e.code !== 'number';
       return this.progress('error', await this.syncedHeight(), 0, message, nodeDown ? { nodeDown, slow: e.code === 'timeout' } : {});
-    } finally {
-      ahead?.drop();
     }
   }
 

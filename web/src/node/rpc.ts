@@ -187,24 +187,19 @@ export class NodeClient {
     for (const c of this.inFlight) c.abort();
   }
 
-  /** `unwanted` cuts this one request when its caller no longer wants the answer. */
-  async callRaw(method: string, params: unknown[] = [], timeoutMs = this.timeoutMs, paramsText?: string, unwanted?: AbortSignal): Promise<string> {
+  async callRaw(method: string, params: unknown[] = [], timeoutMs = this.timeoutMs, paramsText?: string): Promise<string> {
     const id = this.nextId++;
     const controller = new AbortController();
     this.inFlight.add(controller);
-    const cut = () => controller.abort();
-    if (unwanted?.aborted) cut();
-    else unwanted?.addEventListener('abort', cut, { once: true });
     // The timer covers the whole answer, body included. It used to stop
     // when the headers arrived, and a body that stalled after that (a dead
     // mobile connection, or a node that means to) hung the sync for good,
     // and with it every wallet switch, rescan and removal waiting on it.
-    const timer = setTimeout(cut, timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await this.exchange(method, id, params, paramsText, controller, timeoutMs);
     } finally {
       clearTimeout(timer);
-      unwanted?.removeEventListener('abort', cut);
       this.inFlight.delete(controller);
     }
   }
@@ -331,9 +326,9 @@ export class NodeClient {
    * Blocks from `from` to `to` inclusive, as the raw response text for the
    * wasm core. Never ask for genesis (height 0).
    */
-  async getBlocksRaw(from: number, to: number, unwanted?: AbortSignal): Promise<string> {
+  async getBlocksRaw(from: number, to: number): Promise<string> {
     if (from < 1) throw new Error('getBlocks: heights start at 1');
-    return this.callRaw('wallet_getBlocks', [from, to], this.timeoutMs * 4, undefined, unwanted);
+    return this.callRaw('wallet_getBlocks', [from, to], this.timeoutMs * 4);
   }
 
   /**
