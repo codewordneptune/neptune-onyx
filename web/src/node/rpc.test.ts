@@ -41,6 +41,21 @@ describe('node client', () => {
     expect(await pending).toBeInstanceOf(NodeError);
   });
 
+  it('cuts the one request its caller no longer wants, and leaves the others out', async () => {
+    const node = new NodeClient('https://node.example', { timeoutMs: 60_000, fetch: fetchStreaming([], true) });
+    const unwanted = new AbortController();
+    const dropped = node.getBlocksRaw(1, 2, unwanted.signal).catch((e) => e);
+    let otherEnded = false;
+    const other = node.tipDigest().catch(() => undefined).then(() => (otherEnded = true));
+    await new Promise((r) => setTimeout(r, 10));
+    unwanted.abort();
+    expect(await dropped).toBeInstanceOf(NodeError);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(otherEnded).toBe(false);
+    node.abortInFlight();
+    await other;
+  });
+
   it('refuses an answer larger than it accepts', async () => {
     const node = new NodeClient('https://node.example', { maxResponseBytes: 64, fetch: fetchStreaming(['x'.repeat(40), 'y'.repeat(40)], false) });
     await expect(node.tipDigest()).rejects.toThrow(/more data than this wallet accepts/);
