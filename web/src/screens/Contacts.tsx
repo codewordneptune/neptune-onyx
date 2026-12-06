@@ -23,7 +23,7 @@ import { copyText } from '../util/clipboard';
 import { networkLabel } from '../util/network';
 import { contactsCount, ExportContacts, ImportContacts } from './ContactsFile';
 
-export function ContactsPanel() {
+export function ContactsPanel({ onChanged }: { /** The number of contacts has changed. */ onChanged?: () => void }) {
   const { services, account } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
@@ -67,6 +67,7 @@ export function ContactsPanel() {
     }
     setRemoving(null);
     await load();
+    onChanged?.();
     refocus(next?.key ?? null);
   };
 
@@ -191,7 +192,7 @@ export function ContactsPanel() {
           onAdded={(count, fileName) => {
             setImporting(false);
             setAdded(count > 0 ? `${contactsCount(count)} added from ${fileName}.` : `Nothing added from ${fileName}: its contacts are saved already.`);
-            void load();
+            void load().then(onChanged);
           }}
         />
       )}
@@ -210,6 +211,7 @@ export function ContactsPanel() {
             return;
           }
           await load();
+          onChanged?.();
         }}
       />
 
