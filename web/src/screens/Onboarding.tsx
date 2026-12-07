@@ -784,7 +784,7 @@ function FileStep({ busy, error, onFile, onBack, onPicking }: { busy: boolean; e
               {fast ? `Restores in seconds. ${FAST_LEARNS}` : "Scans every block from the file's start on this device. The node learns nothing about your coins."}
             </Text>
             <UnstyledButton onClick={(e) => openChoice(e, () => setOptionsOpen(true))} aria-expanded={false} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
-              Change
+              Change how to restore
             </UnstyledButton>
           </Stack>
         )}
@@ -1052,7 +1052,7 @@ function ImportStep({
               <Spoken text={restoreSummary} />
             </Text>
             <UnstyledButton onClick={(e) => openChoice(e, () => setOptionsOpen(true))} aria-expanded={false} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
-              Change
+              Change how to restore
             </UnstyledButton>
           </Stack>
         )}

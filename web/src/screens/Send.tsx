@@ -374,7 +374,6 @@ export function Send() {
   // with an empty form: a draft's amount or extra recipients were meant for
   // someone else.
   const draft = account && !prefill && !arrival?.fresh && !arrival?.link ? sendDraft(account.id) : undefined;
-  const [step, setStep] = useState<Step>('form');
   // A contact or the shortcut is read once and taken off its history entry,
   // as a link is further down: what is typed after it is a draft like any
   // other, found again after a lock or on going back.
@@ -383,6 +382,7 @@ export function Send() {
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
+  const [step, setStep] = useState<Step>('form');
   const [recipient, setRecipient] = useState(prefill ?? draft?.recipient ?? '');
   // The last successfully sent recipient, offered for saving as a contact.
   // A send that finished while the app was locked is still offered.
@@ -1253,7 +1253,6 @@ export function Send() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
   const maxFollowsFee = () => Boolean(maxExact && extras.length === 0 && amount === maxExact.text);
-
   // Whether the form still states the send that failed: then there is
   // nothing to fill in again, and what the node needs is offered in its place.
   const failed = sendJob?.done && sendJob.ending === 'failed' ? sendJob : null;
@@ -1264,6 +1263,7 @@ export function Send() {
     failed.request.fee.trim() === fee.trim() &&
     (failed.note ?? '') === cleanNote(note);
   const nodeInFailure = holdsFailed && online && nodeDown;
+
   const running = Boolean(sendJob && !sendJob.done);
   // A send the node took shows on its own until Done, in place of the form.
   const sentShown = Boolean(sendJob?.done && sendJob.ending === 'sent' && sendJob.outcome);
@@ -1341,9 +1341,9 @@ export function Send() {
                 <Text size="sm" c="dimmed">
                   {screenAwake === 'refused'
                     ? DESKTOP
-                      ? 'This computer would not promise to stay awake. Keep the app running and the computer awake until this finishes: sleep pauses the send.'
+                      ? 'This computer may go to sleep. Keep the app running and the computer awake until this finishes: sleep pauses the send.'
                       : finePointer
-                        ? 'This browser would not promise to keep the computer awake. Keep this tab open and the computer awake until this finishes: sleep pauses the send.'
+                        ? 'This browser may let the computer go to sleep. Keep this tab open and the computer awake until this finishes: sleep pauses the send.'
                         : 'This device would not keep the screen on. Keep the app open and touch the screen now and then until this finishes: a locked phone pauses the send.'
                     : DESKTOP
                       ? 'Keep the app running until this finishes.'

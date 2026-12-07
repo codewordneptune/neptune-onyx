@@ -721,9 +721,9 @@ export function Receive() {
       <div className="vault-address-box" onCopy={copyWhole}>
         {asks && <span className="vault-address-asks">{asks}</span>}
         {note && <bdi className="vault-address-note">{note}</bdi>}
-        <span className="vault-address-text">{address ? abbreviateAddress(address) : addressError ? 'No address' : 'Deriving the address…'}</span>
+        <span className="vault-address-text">{address ? abbreviateAddress(address) : addressError ? 'No address' : 'Making the address…'}</span>
       </div>
-      {addressError && <ErrorLine>Could not derive this address: {addressError}</ErrorLine>}
+      {addressError && <ErrorLine>Could not make this address: {addressError}</ErrorLine>}
     </>
   );
   const addressBox = boxWith(null);

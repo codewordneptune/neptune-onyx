@@ -700,12 +700,12 @@ function SettingsSections({ section }: { section: SectionKey }) {
                         </Button>
                       ) : (
                         <Button variant="light" size="compact-sm" className="vault-tap" onClick={() => void requestPersistent()}>
-                          Ask again
+                          Ask the browser again
                         </Button>
                       )}
                       {/* Always there, so the answer is announced as it comes. */}
                       <Text size="sm" c="dimmed" role="status">
-                        {persistAsked ? 'Still not granted.' : ''}
+                        {persistAsked ? 'The browser said no again.' : ''}
                       </Text>
                     </Group>
                   </Caution>
@@ -795,6 +795,9 @@ function SettingsSections({ section }: { section: SectionKey }) {
         <Paper>
           <div className="vault-setting-items">
             <SettingItem name="Node">
+              <Text size="sm" c="dimmed">
+                The node is the server this app asks about the chain and hands your sends to.
+              </Text>
               <TextInput
                 w="100%"
                 label="Node URL"
@@ -1675,7 +1678,7 @@ function RescanCard() {
   const [started, setStarted] = useState(false);
   const [fast, setFast] = useState(true);
   if (!account) return null;
-  const from = account.birthdayHeight === 0 ? 'the current tip (not set yet)' : `block ${showBlock(account.birthdayHeight)}`;
+  const from = account.birthdayHeight === 0 ? 'the newest block (not set yet)' : `block ${showBlock(account.birthdayHeight)}`;
   // After a fast restore nothing was left out: the index was asked about the
   // whole chain. Saying which blocks "were not scanned" read as a gap where
   // coins might hide. The first payment's block comes from the coins
@@ -1684,8 +1687,8 @@ function RescanCard() {
   const restoredOn = account.restoredAt ? formatDate(account.restoredAt) : '';
   const how = account.restoredAt
     ? firstPayment !== null
-      ? `Found through the node's coin index on ${restoredOn}, which checks the whole chain. First payment: block ${showBlock(firstPayment)}.`
-      : `Found through the node's coin index on ${restoredOn}, which checks the whole chain. No payments to this wallet found.`
+      ? `Found by a fast restore on ${restoredOn}, which checks the whole chain. First payment: block ${showBlock(firstPayment)}.`
+      : `Found by a fast restore on ${restoredOn}, which checks the whole chain. No payments to this wallet found.`
     : `${walletName(account)} was scanned from ${from}.`;
 
   const rescan = async (fast: boolean) => {

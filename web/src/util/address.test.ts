@@ -95,7 +95,7 @@ describe('label and message', () => {
   it('refuses notes the spec forbids', () => {
     expect(metaProblem('Invoice 42')).toBeNull();
     expect(metaProblem('a'.repeat(255))).toBeNull();
-    expect(metaProblem('a'.repeat(256))).toMatch(/255/);
+    expect(metaProblem('a'.repeat(256))).toMatch(/Too long/);
     expect(metaProblem('line\nbreak')).toMatch(/not allowed/);
     expect(metaProblem('x\u202Ey')).toMatch(/not allowed/);
   });
