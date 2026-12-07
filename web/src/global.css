@@ -3812,11 +3812,23 @@ main .vault-done:not(.mantine-Paper-root *, .mantine-Modal-content *, .vault-not
 }
 main .vault-error-line:not(.mantine-Paper-root *, .mantine-Modal-content *, .vault-notice *) {
   border-color: color-mix(in srgb, var(--v-danger-text) 35%, var(--v-surface));
+/* A notice's close: the small, quiet cross of a sheet's or a toast's, in
+   a target a finger finds. */
 }
 /* Its close sits in the card's corner, so the text and actions keep the
    card's whole width; the title alone keeps clear of it. */
 main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-Modal-content *, .vault-notice *) > .vault-notice-close.vault-notice-close {
   position: absolute;
+  color: var(--v-text-2);
+}
+.vault-notice-close > svg {
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .vault-notice-close:hover {
+    color: var(--v-text);
+  }
   top: 4px;
   right: 4px;
   margin: 0;
