@@ -1379,9 +1379,11 @@ export function Send() {
   const hero = extras.length === 0;
 
   // The review is a sheet over the form, so the form stays in view and
-  // "Edit" is a step back rather than a screen change.
+  // "Edit" is a step back rather than a screen change. It stays away while
+  // the send it started ends: History already holds that send by then, and
+  // the review would warn of it as an earlier one.
   let reviewSheet: ReactNode = null;
-  if (step === 'review' && reviewed) {
+  if (step === 'review' && reviewed && !starting) {
     const totalNau = reviewed.amountNau + reviewed.feeNau;
     const { payees } = reviewed;
     const reviewFeeNote = feeShareNote(Number(reviewed.feeNau), Number(reviewed.amountNau), payees.length > 1);
@@ -1636,7 +1638,7 @@ export function Send() {
             <Stack gap="sm">
               {hasPasskey && (
                 <>
-                  <Button leftSection={<IconFingerprint size={16} />} loading={passkeyBusy || (starting && !checking)} disabled={running || checking} onClick={() => void confirmWithPasskey()}>
+                  <Button leftSection={<IconFingerprint size={16} />} loading={passkeyBusy} disabled={running || checking} onClick={() => void confirmWithPasskey()}>
                     Send with passkey
                   </Button>
                   {passkeyError && <ErrorLine>{passkeyError}</ErrorLine>}
@@ -1674,7 +1676,7 @@ export function Send() {
               if (needsApproval) void confirmWithPassword();
               else if (!feeNotAgreed()) void send(askLustration);
             }}
-            loading={checking || (starting && !passkeyBusy)}
+            loading={checking}
             disabled={sendDisabled}
           >
             <Spoken text={`Send ${showNau(totalNau)} NPT${askLustration ? ' anyway' : ''}`} />
