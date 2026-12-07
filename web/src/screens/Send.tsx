@@ -1253,6 +1253,16 @@ export function Send() {
   }, [location.key]);
   const maxFollowsFee = () => Boolean(maxExact && extras.length === 0 && amount === maxExact.text);
 
+  // Whether the form still states the send that failed: then there is
+  // nothing to fill in again, and what the node needs is offered in its place.
+  const failed = sendJob?.done && sendJob.ending === 'failed' ? sendJob : null;
+  const holdsFailed =
+    failed !== null &&
+    failed.request.payments.length === payees.length &&
+    failed.request.payments.every((p, i) => p.recipient.trim().toLowerCase() === payees[i].recipient.trim().toLowerCase() && p.amount.trim() === payees[i].amount.trim()) &&
+    failed.request.fee.trim() === fee.trim() &&
+    (failed.note ?? '') === cleanNote(note);
+  const nodeInFailure = holdsFailed && online && nodeDown;
   const running = Boolean(sendJob && !sendJob.done);
   // A send the node took shows on its own until Done, in place of the form.
   const sentShown = Boolean(sendJob?.done && sendJob.ending === 'sent' && sendJob.outcome);
@@ -2032,15 +2042,29 @@ export function Send() {
                 {sendJob.error}
               </Info>
             )}
-            {/* Under the title "Not sent", the reason without saying so again; then another try, or a report. */}
+            {/* Under the title "Not sent", the reason without saying so again; then
+                what gets it sent, or a report. The form as it failed needs only
+                the node back; an empty or changed one can be filled in again. */}
             {sendJob.ending === 'failed' && (
               <ErrorLine title="Not sent" onClose={dismissResult} role={undefined}>
                 {notSentReason(sendJob.error ?? '')}
                 <Group gap="sm" mt={4}>
-                  <UnstyledButton onClick={refill} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
-                    Fill in the form again
-                  </UnstyledButton>
-                  <UnstyledButton onClick={() => navigate('/settings/report', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link">
+                  {nodeInFailure && (
+                    <>
+                      <UnstyledButton onClick={() => void syncNow()} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
+                        Try again
+                      </UnstyledButton>
+                      <UnstyledButton onClick={() => navigate('/settings/advanced', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link">
+                        Node settings
+                      </UnstyledButton>
+                    </>
+                  )}
+                  {!holdsFailed && (
+                    <UnstyledButton onClick={refill} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
+                      Fill in the form again
+                    </UnstyledButton>
+                  )}
+                  <UnstyledButton onClick={() => navigate('/settings/report', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className={`vault-tap-link${holdsFailed && !nodeInFailure ? ' vault-tap-link-start' : ''}`}>
                     Report a problem
                   </UnstyledButton>
                 </Group>
@@ -2084,7 +2108,7 @@ export function Send() {
             {/* Why Review waits, one look for both reasons: a sentence, no
                 title. The node's own words are on Settings, Advanced. */}
             {!online && <Caution>You are offline. Review works again once you are back online.</Caution>}
-            {online && nodeDown && (
+            {online && nodeDown && !nodeInFailure && (
               <Caution>
                 <span>The node is not answering, so sending has to wait.</span>
                 {/* The same two actions as Home's status line, in the same form. */}
