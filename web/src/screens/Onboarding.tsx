@@ -271,10 +271,11 @@ export function Onboarding() {
       let height = imported && (fromTip || fastRestore) ? 0 : when === 'unknown' ? 1 : Number(birthday) || 1;
       if (!imported) {
         // A fresh account has nothing before the current tip. If the node
-        // cannot be reached now, 0 marks the height as unknown and the first
-        // successful sync starts at the tip it sees.
+        // cannot be reached now, or keeps the question without answering, 0
+        // marks the height as unknown and the first successful sync starts
+        // at the tip it sees.
         try {
-          height = Math.max(1, await node().probe());
+          height = Math.max(1, await node().probe(TIP_WAIT_MS));
         } catch {
           height = 0;
         }
@@ -861,6 +862,8 @@ interface Chip {
 }
 
 const CHECKS = 5;
+/** How long making a new wallet waits for the node to say where the chain is: a node in order answers at once, and the wallet can be made without the answer. */
+const TIP_WAIT_MS = 5000;
 
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
