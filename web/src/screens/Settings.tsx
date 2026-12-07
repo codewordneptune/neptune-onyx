@@ -1630,7 +1630,7 @@ function RemoveWalletCard() {
             This device forgets the wallet, its history and its contacts. The coins stay on the chain, and only the seed phrase or a backup file brings them back.
           </Text>
           {sends.length > 0 && (
-            <Caution title={sends.length === 1 ? 'A send is still pending' : `${sends.length} sends are still pending`}>
+            <Caution title={sends.length === 1 ? 'A send is still waiting for a block' : `${sends.length} sends are still waiting for a block`}>
               <ul className="vault-notice-list">
                 {sends.map((h) => (
                   <li key={h.key}>
@@ -1762,7 +1762,7 @@ function RescanCard() {
         <Stack>
           <Text size="sm">
             The balance and History are rebuilt from the chain, and sends keep who they paid, their fees and their notes. Your coins are not affected.
-            {waiting > 0 && ` ${waiting === 1 ? '1 send is' : `${waiting} sends are`} still pending: the rescan keeps ${waiting === 1 ? 'it' : 'them'} as ${waiting === 1 ? 'it is' : 'they are'}.`}
+            {waiting > 0 && ` ${waiting === 1 ? '1 send is' : `${waiting} sends are`} still waiting for a block: the rescan keeps ${waiting === 1 ? 'it' : 'them'} as ${waiting === 1 ? 'it is' : 'they are'}.`}
           </Text>
           <Stack gap={6}>
             <MethodChoice what="rescan" fast={fast} onChange={setFast} />
