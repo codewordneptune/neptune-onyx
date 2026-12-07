@@ -1443,7 +1443,7 @@ function PasskeyCard() {
         </Button>
         <Sheet opened={confirmOff} onClose={() => setConfirmOff(false)} title="Turn off passkey unlock">
           <Stack>
-            <Text size="sm">Unlocking then takes the password. Passkey unlock can be set up again here.</Text>
+            <Text size="sm">Unlocking and sending then take the password. Passkey unlock can be set up again here.</Text>
             <Group grow>
               <Button variant="default" onClick={() => setConfirmOff(false)}>
                 Cancel
@@ -1459,7 +1459,7 @@ function PasskeyCard() {
             </Group>
           </Stack>
         </Sheet>
-        {justEnabled && <Done onClose={() => setJustEnabled(false)} focusOnMount>Passkey set up. Next time, unlock with your fingerprint, face or device PIN.</Done>}
+        {justEnabled && <Done onClose={() => setJustEnabled(false)} focusOnMount>Passkey set up. From now on, unlock and approve sends with your fingerprint, face or device PIN.</Done>}
       </SettingItem>
     );
   }
@@ -1467,7 +1467,7 @@ function PasskeyCard() {
     return (
       <SettingItem name="Passkey unlock">
         <Text size="sm" c="dimmed">
-          Unlock with your fingerprint, face or device PIN.
+          Unlock and approve sends with your fingerprint, face or device PIN.
         </Text>
         <Button ref={actionRef} variant="light" aria-label="Set up passkey unlock" disabled={!account || supported === null} onClick={() => setOpen(true)}>
           Set up
@@ -1503,7 +1503,7 @@ function PasskeyCard() {
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!password}>
-            Create
+            Create passkey
           </Button>
         </Group>
         {error && <ErrorLine onClose={() => setError(null)}>{error}</ErrorLine>}
