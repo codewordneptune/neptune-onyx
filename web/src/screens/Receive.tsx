@@ -4,12 +4,12 @@
 // be mistaken for one another. Key 0 of a kind is its main address; "next
 // unused" derives the next key of that kind.
 
-import { Button, Group, Loader, Menu, Paper, Radio, Stack, Tabs, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Button, Group, Input, Loader, Menu, Paper, Radio, Stack, Tabs, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowsMaximize, IconCheck, IconCopy, IconPencil, IconPlus, IconShare, IconTrash } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import QRCode from 'qrcode';
 import { useMediaQuery } from '@mantine/hooks';
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useReducer, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
@@ -24,6 +24,7 @@ import { formatNau, showNau, useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
 import { ADDRESS_LABEL_MAX, addressKey, cleanLabel, coinAddressKey, markGiven, readGiven, readLabels, writeLabel, type AddressLabels } from '../app/addressLabels';
 import { coinsByKey, KIND_LABELS, paymentCounts } from '../app/addressPayments';
+import { keepReceiveVisit, receiveStretch, receiveVisit, type ReceiveVisit } from '../app/receiveVisit';
 import { useHistoryEntries } from '../app/historyEntries';
 import { coinKeyOfReceipt } from '../util/history';
 import { useQuote } from '../app/price';
@@ -120,15 +121,17 @@ export function Receive() {
   const entries = useHistoryEntries();
   const coins = useMemo(() => coinsByKey(utxos), [utxos]);
   const hidden = services.settings.hideBalance ?? false;
-  const [tab, setTab] = useState<Tab>('address');
+  // What this wallet's visit held when the screen last closed, a lock included (app/receiveVisit.ts).
+  const kept = useRef(account ? receiveVisit(account.id) : undefined).current;
+  const [tab, setTab] = useState<Tab>(kept?.tab ?? 'address');
   const wide = useLayout(WIDE);
   const phone = useLayout(PHONE);
   // A phone on its side: the code takes the screen's height, so on the
   // Address tab the address and Copy and Share stay at the left's top, on
   // the first screen.
   const short = useLayout('(max-height: 500px)');
-  const [kind, setKind] = useState<KeyKind>('generation');
-  const [indices, setIndices] = useState<Record<KeyKind, number>>({ generation: 0, ec_hybrid: 0, viewing: 0 });
+  const [kind, setKind] = useState<KeyKind>(kept?.kind ?? 'generation');
+  const [indices, setIndices] = useState<Record<KeyKind, number>>(kept?.indices ?? { generation: 0, ec_hybrid: 0, viewing: 0 });
   const [address, setAddress] = useState('');
   const [qr, setQr] = useState<string>('');
   const [addressError, setAddressError] = useState<string | null>(null);
@@ -203,19 +206,26 @@ export function Receive() {
     h.keyKind !== undefined && h.keyIndex !== undefined ? h.keyKind === kind && h.keyIndex === index : coinAddressKey(utxos.find((u) => u.hash === coinKeyOfReceipt(h))?.stored) === key;
   const arrivingNau = history.filter((h) => h.kind === 'received' && h.status === 'pending' && toThis(h)).reduce((sum, h) => sum + BigInt(h.amountNau), 0n);
   // What came to this address during this visit, on its way or confirmed:
-  // rows that were not there when the screen opened. A payment already on
+  // rows that were not there when the visit began. A payment already on
   // its way then is known by its commitment when its block comes. What was
   // there is taken once the history has been read with the wallet unlocked
   // (loaded): taken earlier, after a reload on this screen, the history is
   // still empty and every earlier payment would read as new. Until then,
   // nothing counts as new.
-  const atOpen = useRef<{ keys: Set<string>; pending: Set<string> } | null>(null);
-  if (atOpen.current === null && account && loaded) {
-    atOpen.current = {
-      keys: new Set(history.map((h) => h.key)),
-      pending: new Set(history.filter((h) => h.status === 'pending').flatMap((h) => (h.outputs ?? []).map((o) => o.commitment))),
-    };
-  }
+  const atOpen = useRef<ReceiveVisit['atOpen']>(kept?.atOpen ?? null);
+  const historyNow = (): NonNullable<ReceiveVisit['atOpen']> => ({
+    keys: new Set(history.map((h) => h.key)),
+    pending: new Set(history.filter((h) => h.status === 'pending').flatMap((h) => (h.outputs ?? []).map((o) => o.commitment))),
+  });
+  if (atOpen.current === null && account && loaded) atOpen.current = historyNow();
+  // The count starts over from History as it is now: its answer was put
+  // away, or the request it was for was cleared.
+  const [, recount] = useReducer((n: number) => n + 1, 0);
+  const restartCount = () => {
+    if (!loaded) return;
+    atOpen.current = historyNow();
+    recount();
+  };
   const commitmentOf = (h: (typeof history)[number]) => (utxos.find((u) => u.hash === coinKeyOfReceipt(h))?.stored as { commitment?: string } | undefined)?.commitment;
   const seen = atOpen.current;
   const visit = seen ? history.filter((h) => h.kind === 'received' && h.status !== 'failed' && toThis(h) && !seen.keys.has(h.key) && !seen.pending.has(commitmentOf(h) ?? '')) : [];
@@ -242,14 +252,16 @@ export function Receive() {
     confirmedBefore.current = visitConfirmedNau;
   }, [visitConfirmedNau, hidden, loaded]);
 
-  // The request: amount, name and note. They belong to this visit of the
-  // screen: kept while switching tabs, gone when the screen is left.
-  const [requestAmount, setRequestAmount] = useState('');
+  // The request: amount, name and note. They belong to this wallet's visit:
+  // kept while switching tabs, through a lock and on coming back to the
+  // screen, until Clear.
+  const [requestAmount, setRequestAmount] = useState(kept?.amount ?? '');
   // Why the amount typed cannot be asked for, worked out as it is typed; said
   // only once the field is left, as on Send, so "0" on the way to "0.5"
   // is never red. Meanwhile Copy and Share wait, and the code keeps its place.
   const [amountError, setAmountError] = useState<string | null>(null);
-  const [amountLeft, setAmountLeft] = useState(false);
+  const [amountLeft, setAmountLeft] = useState(Boolean(kept?.amount));
+  const amountId = useId();
   const amountField = useRef<HTMLInputElement>(null);
   const labelField = useRef<HTMLInputElement>(null);
   const noteField = useRef<HTMLInputElement>(null);
@@ -269,15 +281,38 @@ export function Receive() {
   // The name the sender sees as the link's label, and a note for the sender
   // (the link's message): shown on their review and kept with their send,
   // never reaching this wallet.
-  const [requestLabel, setRequestLabel] = useState('');
+  const [requestLabel, setRequestLabel] = useState(kept?.label ?? '');
   const labelError = requestLabel.trim() ? metaProblem(requestLabel.trim()) : null;
-  const [requestNote, setRequestNote] = useState('');
+  const [requestNote, setRequestNote] = useState(kept?.note ?? '');
   const noteError = requestNote.trim() ? metaProblem(requestNote.trim()) : null;
   const linkLabel = labelError ? undefined : requestLabel.trim() || undefined;
   const linkNote = noteError ? undefined : requestNote.trim() || undefined;
   const paymentLink = paymentUri(address, linkAmount, linkNote, linkLabel);
   const [requestQr, setRequestQr] = useState('');
   const [requestQrNote, setRequestQrNote] = useState<string | null>(null);
+  // The visit as it stands, kept for the wallet it began in when the screen goes.
+  const visitNow = useRef<ReceiveVisit | null>(null);
+  visitNow.current = { tab, kind, indices, amount: requestAmount, label: requestLabel, note: requestNote, atOpen: atOpen.current };
+  const visitFor = useRef({ id: account?.id ?? null, since: receiveStretch() });
+  useEffect(
+    () => () => {
+      const { id, since } = visitFor.current;
+      if (id && visitNow.current) keepReceiveVisit(id, visitNow.current, since);
+    },
+    [],
+  );
+  // Clear starts the request over, as on Send: its three fields, and what
+  // was counted towards it. The address and the tab stay.
+  const hasRequest = requestAmount !== '' || requestLabel !== '' || requestNote !== '';
+  const clearRequest = () => {
+    setRequestAmount('');
+    setAmountLeft(false);
+    setRequestLabel('');
+    setRequestNote('');
+    restartCount();
+    setSaid('Request cleared.');
+    amountField.current?.focus();
+  };
 
   // Validate the request amount through the wallet core and normalise it.
   useEffect(() => {
@@ -532,7 +567,7 @@ export function Receive() {
             ? { done: true, text: `Paid in full: ${show(visitNau)} NPT.` }
             : { done: false, text: `${show(visitNau)} of ${showNau(requestNau)} NPT received.` };
   const noteOf = (note: { done: boolean; text: string } | null) =>
-    note === null ? null : note.done ? <Done role={undefined}><Spoken text={note.text} /></Done> : <Info><Spoken text={note.text} /></Info>;
+    note === null ? null : note.done ? <Done role={undefined} onClose={restartCount} closeLabel="Dismiss"><Spoken text={note.text} /></Done> : <Info><Spoken text={note.text} /></Info>;
 
   // The parts of each tab, for the two arrangements below. Which address it
   // is, shared by both tabs and most often Standard's main one: its type, a
@@ -723,32 +758,41 @@ export function Receive() {
   );
   const requestFields = (
     <>
-      <TextInput
-        ref={amountField}
-        label={
-          <>
+      {/* Clear at the label's end, where the form starts, always in its place
+          and pressable only while there is something to clear. */}
+      <div>
+        <div className="vault-amount-head">
+          <Input.Label htmlFor={amountId}>
             Amount<span className="sr-only"> in NPT</span> (optional)
-          </>
-        }
-        // The unit in the field, as on Send.
-        rightSection={
-          <span className="vault-amount-unit" aria-hidden>
-            NPT
-          </span>
-        }
-        rightSectionWidth={56}
-        rightSectionPointerEvents="none"
-        inputMode="decimal"
-        value={requestAmount}
-        onChange={(e) => {
-          setRequestAmount(e.currentTarget.value);
-          setAmountLeft(false);
-        }}
-        onBlur={() => setAmountLeft(true)}
-        error={amountLeft ? amountError : null}
-        description={requestEstimate && <Spoken text={requestEstimate} />}
-        inputWrapperOrder={['label', 'input', 'description', 'error']}
-      />
+          </Input.Label>
+          <UnstyledButton type="button" onClick={clearRequest} disabled={!hasRequest} aria-label="Clear the request" c={hasRequest ? 'var(--v-accent-text)' : 'var(--v-faint)'} fz="sm" className="vault-tap-link">
+            Clear
+          </UnstyledButton>
+        </div>
+        <TextInput
+          id={amountId}
+          ref={amountField}
+          mt="calc(var(--mantine-spacing-xs) / 2)"
+          // The unit in the field, as on Send.
+          rightSection={
+            <span className="vault-amount-unit" aria-hidden>
+              NPT
+            </span>
+          }
+          rightSectionWidth={56}
+          rightSectionPointerEvents="none"
+          inputMode="decimal"
+          value={requestAmount}
+          onChange={(e) => {
+            setRequestAmount(e.currentTarget.value);
+            setAmountLeft(false);
+          }}
+          onBlur={() => setAmountLeft(true)}
+          error={amountLeft ? amountError : null}
+          description={requestEstimate && <Spoken text={requestEstimate} />}
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
+        />
+      </div>
       {/* All three shown from the start: a request is written before it is
           shared, so they read as what a request can hold, not a hidden extra. */}
       <div className="vault-request-pair">

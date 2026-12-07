@@ -13,6 +13,7 @@ import type { Services } from './services';
 import { useScreenWakeLock, type WakeLockState } from './wakeLock';
 import { clearSendDraft, sendRecorded } from './sendDraft';
 import { forgetOwnAddresses } from './ownAddresses';
+import { forgetReceiveVisit, forgetReceiveVisits } from './receiveVisit';
 import { notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING, UNANSWERED_TITLE } from './words';
 import { errorText } from './errorText';
 import { Spoken } from '../components/Spoken';
@@ -196,8 +197,9 @@ export function AppProvider({ services, children }: { services: Services; childr
       // does the mempool watcher kept for it.
       if (services.settings.lastSendFailure?.accountId === id) await services.updateSettings({ lastSendFailure: undefined });
       services.forgetAccount(id);
-      // What this session kept of it in memory: a half-filled send, and its addresses.
+      // What this session kept of it in memory: a half-filled send, a request on Receive, and its addresses.
       clearSendDraft(id);
+      forgetReceiveVisit(id);
       forgetOwnAddresses(id);
       const rest = byCreation(await services.db.getAllFromIndex('accounts', 'byNetwork', record.network));
       const next = rest[0] ?? null;
@@ -250,6 +252,10 @@ export function AppProvider({ services, children }: { services: Services; childr
   // The wallet on screen: a read begun for another one, overtaken by a switch, leaves the screen alone.
   const shownId = useRef(accountId);
   shownId.current = accountId;
+  // What the session keeps of Receive ends at a change of wallet.
+  useEffect(() => {
+    forgetReceiveVisits();
+  }, [accountId]);
   // Loaded means read with the wallet unlocked. A locked wallet reads as
   // empty, which is not its history: a screen that keeps what was already
   // there when it opened (Receive's notes on payments arriving) would take
