@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { openVaultDb, type ContactRecord, type VaultDb } from '../storage/db';
 import type { WalletChange, WalletCore, WalletPart } from '../backend/types';
-import { ContactsService, distinctNames, nameKey } from './contacts';
+import { ContactsService, distinctNames, nameKey, searchContacts } from './contacts';
 import { EngineParts } from './engineParts';
 
 const validity = {
@@ -200,5 +200,35 @@ describe.each(['database', 'engine'] as const)('a contacts file into the %s', (p
     const many = Array.from({ length: 5001 }, (_, i) => ({ row: i + 1, name: `n${i}`, address: `nolgar1${i}` }));
     await expect(svc.planImport('acc', many)).rejects.toThrow('5,001 rows');
     await expect(svc.importRows('acc', many)).rejects.toThrow('5,000 at most');
+  });
+});
+
+describe('searchContacts', () => {
+  const list = [
+    { name: 'Alice', address: 'nolgar1aaa9xyz' },
+    { name: 'Bob the Baker', address: 'nolgar1bbb7pqr' },
+    { name: 'Émile', address: 'nechr1ccc' },
+  ];
+
+  it('finds by a part of the name, case ignored', () => {
+    expect(searchContacts(list, 'bak').map((c) => c.name)).toEqual(['Bob the Baker']);
+    expect(searchContacts(list, ' ALICE ').map((c) => c.name)).toEqual(['Alice']);
+    expect(searchContacts(list, 'émi').map((c) => c.name)).toEqual(['Émile']);
+  });
+
+  it('finds by a part of the address, its end included', () => {
+    expect(searchContacts(list, '7pqr').map((c) => c.name)).toEqual(['Bob the Baker']);
+    expect(searchContacts(list, 'NECHR1').map((c) => c.name)).toEqual(['Émile']);
+  });
+
+  it('leaves the address out while only a few characters are typed', () => {
+    expect(searchContacts(list, 'aa')).toEqual([]);
+    expect(searchContacts(list, 'nol')).toEqual([]);
+    expect(searchContacts(list, 'nolg').map((c) => c.name)).toEqual(['Alice', 'Bob the Baker']);
+  });
+
+  it('gives every contact while nothing is typed, and none when nothing matches', () => {
+    expect(searchContacts(list, '  ')).toBe(list);
+    expect(searchContacts(list, 'zed')).toEqual([]);
   });
 });

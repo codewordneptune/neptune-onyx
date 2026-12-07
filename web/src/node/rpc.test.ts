@@ -33,6 +33,15 @@ describe('node client', () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
+  it('asks where the chain is for no longer than its caller will wait', async () => {
+    const node = new NodeClient('https://node.example', { timeoutMs: 60_000, fetch: fetchStreaming([], true) });
+    const started = Date.now();
+    const failure = await node.probe(40).catch((e) => e);
+    expect(failure).toBeInstanceOf(NodeError);
+    expect((failure as NodeError).code).toBe('timeout');
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it('lets whoever is leaving cut a request in flight', async () => {
     const node = new NodeClient('https://node.example', { timeoutMs: 60_000, fetch: fetchStreaming([], true) });
     const pending = node.tipDigest().catch((e) => e);

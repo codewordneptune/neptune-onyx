@@ -6,8 +6,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Avatar } from './Avatar';
+import { ContactSearch } from './ContactSearch';
 import { Sheet } from './Sheet';
 import { useApp } from '../app/AppContext';
+import { CONTACT_SEARCH_FROM, searchContacts } from '../app/contacts';
+import { PHONE, useLayout } from '../app/layout';
 import type { ContactRecord } from '../storage/db';
 import { abbreviateAddress, addressKindNote } from '../util/address';
 
@@ -16,22 +19,34 @@ export function ContactPicker({ opened, onClose, onPick, slot = 0 }: { opened: b
   const { services, account } = useApp();
   const navigate = useNavigate();
   const [contacts, setContacts] = useState<ContactRecord[] | null>(null);
+  // A long list is searched; on a wide screen the field has the focus, to type at once.
+  const [query, setQuery] = useState('');
+  const phone = useLayout(PHONE);
+  const all = contacts ?? [];
+  const searchable = all.length > CONTACT_SEARCH_FROM;
+  const found = searchable ? searchContacts(all, query) : all;
 
   useEffect(() => {
     if (!opened || !account) return;
     setContacts(null);
+    setQuery('');
     void services.contacts.list(account.id).then(setContacts);
   }, [opened, services, account]);
 
   return (
     <Sheet opened={opened} onClose={onClose} title="Contacts">
+      {searchable && (
+        <Stack mb="md">
+          <ContactSearch value={query} onChange={setQuery} found={found.length} all={all.length} focused={!phone} />
+        </Stack>
+      )}
       <Stack gap={0}>
         {contacts && contacts.length === 0 && (
           <Text size="sm" c="dimmed">
             No contacts yet. Save a recipient after you send, or add one in Contacts.
           </Text>
         )}
-        {(contacts ?? []).map((c) => (
+        {found.map((c) => (
           <UnstyledButton key={c.key} className="vault-row vault-pick" onClick={() => onPick(c)}>
             <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
               <Avatar name={c.name} address={c.address} />

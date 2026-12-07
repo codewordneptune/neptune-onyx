@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
 import { formatNau, NAU_PER_COIN, showBlock, showNau, useApp } from '../app/AppContext';
+import { historyView, keepHistoryView } from '../app/historyView';
 import { errorText } from '../app/errorText';
 import { readLabels, type AddressLabels } from '../app/addressLabels';
 import { addressPhrase, coinsByKey, paidToKey, parseAddressKey, paymentCounts, receiptAddressKey, yourAddress } from '../app/addressPayments';
@@ -51,7 +52,7 @@ const LISTINGS: [Listing, string][] = [
   ['waiting', 'Waiting'],
 ];
 
-export function Home() {
+export function Home({ returning }: { returning: boolean }) {
   const { balance, sync, history, utxos, syncNow, lastSyncedAt, online, services, refresh, account, dismissSendJob, loaded, sendFailure: failure, dismissSendFailure, lastSend, dismissLastSend, unanswered, screenAwake, sendJob } = useApp();
   const phone = useLayout(PHONE);
   const start = useScanStart(account);
@@ -191,14 +192,29 @@ export function Home() {
   const [tech, setTech] = useState(false);
   useEffect(() => setTech(false), [opened]);
   const PAGE = 50;
-  const [shown, setShown] = useState(PAGE);
+  const location = useLocation();
+  // Come back to by its tab or by going back, History is as it was left:
+  // its search, its filter and how far it had been opened (app/historyView.ts).
+  // Reached any other way ("See in History" after a send), it starts whole.
+  const left = useRef(account && returning ? historyView(account.id) : undefined).current;
+  const [shown, setShown] = useState(left?.shown ?? PAGE);
   // Search, offered once History is long: by who, note, state, amount or
   // address; an amount only while amounts show. A spreadsheet of History
   // is in the menu beside it.
   const SEARCH_FROM = 10;
-  const [searching, setSearching] = useState(false);
-  const [query, setQuery] = useState('');
-  const [listing, setListing] = useState<Listing>('all');
+  const [searching, setSearching] = useState(left?.searching ?? false);
+  const [query, setQuery] = useState(left?.query ?? '');
+  const [listing, setListing] = useState<Listing>((left?.listing as Listing | undefined) ?? 'all');
+  const viewNow = useRef({ shown, searching, query, listing });
+  viewNow.current = { shown, searching, query, listing };
+  const viewFor = useRef(account?.id ?? null);
+  useEffect(
+    () => () => {
+      // Not at a lock, which takes it away as it takes the place in the list.
+      if (viewFor.current && services.accounts.currentAccountId !== null) keepHistoryView(viewFor.current, viewNow.current);
+    },
+    [services],
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
   const closeSearch = () => {
@@ -212,7 +228,6 @@ export function Home() {
   // Giving up on a pending send frees its reserved coins; confirmed first.
   const [givingUp, setGivingUp] = useState<HistoryRecord | null>(null);
   // Send's "Give up on this send" lands here, naming the send.
-  const location = useLocation();
   const giveUpAsked = (location.state as { giveUp?: string } | null)?.giveUp;
   // History narrowed to the payments one of this wallet's addresses
   // received: an address's count on Receive lands here naming it, and a

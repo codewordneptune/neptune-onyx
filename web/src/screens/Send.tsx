@@ -286,6 +286,7 @@ function AmountField({ inputRef, who, value, onChange, onBlur, error, estimate, 
       <Input
         id={id}
         ref={inputRef}
+        size="md"
         inputMode="decimal"
         autoComplete="off"
         placeholder="0"
@@ -350,7 +351,9 @@ export function Send() {
   const unansweredCheckedAt = jobRow && jobRow.status === 'pending' && handOver(jobRow, unanswered) === 'absent' ? (jobRow.mempoolCheckedAt ?? null) : null;
   // Whether an address is this wallet's own, so a send to it says "yourself".
   const { isOwn, sends: pendingSends, onHoldNau } = usePendingSends();
-  // Amounts hidden on Home stay hidden here, the review and its errors included.
+  // Amounts hidden on Home stay hidden here where they are the wallet's own:
+  // what is spendable, Max, and a send once it is under way. What the person
+  // typed shows, on the form as on the review.
   const hidden = services.settings.hideBalance ?? false;
   const spendableText = `Spendable ${hidden ? '••••' : showNau(balance.spendableNau)} NPT`;
   // The node did not answer as a node at the last sync: sending would fail the same way.
@@ -371,6 +374,14 @@ export function Send() {
   // with an empty form: a draft's amount or extra recipients were meant for
   // someone else.
   const draft = account && !prefill && !arrival?.fresh && !arrival?.link ? sendDraft(account.id) : undefined;
+  // A contact or the shortcut is read once and taken off its history entry,
+  // as a link is further down: what is typed after it is a draft like any
+  // other, found again after a lock or on going back.
+  useEffect(() => {
+    if (arrival?.recipient === undefined && !arrival?.fresh) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
   const [step, setStep] = useState<Step>('form');
   const [recipient, setRecipient] = useState(prefill ?? draft?.recipient ?? '');
   // The last successfully sent recipient, offered for saving as a contact.
@@ -1242,8 +1253,25 @@ export function Send() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
   const maxFollowsFee = () => Boolean(maxExact && extras.length === 0 && amount === maxExact.text);
+  // Whether the form still states the send that failed: then there is
+  // nothing to fill in again, and what the node needs is offered in its place.
+  const failed = sendJob?.done && sendJob.ending === 'failed' ? sendJob : null;
+  const holdsFailed =
+    failed !== null &&
+    failed.request.payments.length === payees.length &&
+    failed.request.payments.every((p, i) => p.recipient.trim().toLowerCase() === payees[i].recipient.trim().toLowerCase() && p.amount.trim() === payees[i].amount.trim()) &&
+    failed.request.fee.trim() === fee.trim() &&
+    (failed.note ?? '') === cleanNote(note);
+  const nodeInFailure = holdsFailed && online && nodeDown;
 
   const running = Boolean(sendJob && !sendJob.done);
+  // Stop is offered from the first moment, as a slow node can keep the coins
+  // step going for minutes, and no longer once the proof is being handed
+  // over. Its question goes with the offer.
+  const stoppable = running && sendJob?.progress.stage !== 'confirming' && sendJob?.progress.stage !== 'submitting';
+  useEffect(() => {
+    if (!stoppable) setConfirmStop(false);
+  }, [stoppable]);
   // A send the node took shows on its own until Done, in place of the form.
   const sentShown = Boolean(sendJob?.done && sendJob.ending === 'sent' && sendJob.outcome);
   // The circle the review showed: the contact a send pays, or a plain one
@@ -1320,17 +1348,16 @@ export function Send() {
                 <Text size="sm" c="dimmed">
                   {screenAwake === 'refused'
                     ? DESKTOP
-                      ? 'This computer would not promise to stay awake. Keep the app running and the computer awake until this finishes: sleep pauses the send.'
+                      ? 'This computer may go to sleep. Keep the app running and the computer awake until this finishes: sleep pauses the send.'
                       : finePointer
-                        ? 'This browser would not promise to keep the computer awake. Keep this tab open and the computer awake until this finishes: sleep pauses the send.'
+                        ? 'This browser may let the computer go to sleep. Keep this tab open and the computer awake until this finishes: sleep pauses the send.'
                         : 'This device would not keep the screen on. Keep the app open and touch the screen now and then until this finishes: a locked phone pauses the send.'
                     : DESKTOP
                       ? 'Keep the app running until this finishes.'
                       : 'Keep the app open and in front until this finishes. You can use its other screens; leaving the app pauses the send.'}
                 </Text>
                 {waitingLink && <Text size="sm">A payment request is waiting: it opens when this send ends.</Text>}
-                {/* From the first moment, as a slow node can keep the coins step going for minutes; not once the proof is being handed over. */}
-                {stage !== 'confirming' && stage !== 'submitting' && (
+                {stoppable && (
                   <UnstyledButton type="button" onClick={() => setConfirmStop(true)} disabled={stopping} c="var(--v-danger-text)" fw={600} className="vault-tap-link">
                     {stopping ? 'Stopping…' : 'Stop'}
                   </UnstyledButton>
@@ -1379,9 +1406,11 @@ export function Send() {
   const hero = extras.length === 0;
 
   // The review is a sheet over the form, so the form stays in view and
-  // "Edit" is a step back rather than a screen change.
+  // "Edit" is a step back rather than a screen change. It stays away while
+  // the send it started ends: History already holds that send by then, and
+  // the review would warn of it as an earlier one.
   let reviewSheet: ReactNode = null;
-  if (step === 'review' && reviewed) {
+  if (step === 'review' && reviewed && !starting) {
     const totalNau = reviewed.amountNau + reviewed.feeNau;
     const { payees } = reviewed;
     const reviewFeeNote = feeShareNote(Number(reviewed.feeNau), Number(reviewed.amountNau), payees.length > 1);
@@ -1482,7 +1511,7 @@ export function Send() {
               {/* As under the balance: the price's age once it is getting old, its source in Settings, Currency. */}
               {quote && (
                 <Text size="sm" c="dimmed" className="vault-tabular">
-                  <Spoken text={`≈ ${formatFiat(fiatOf(reviewed.amountNau, NAU_PER_COIN, quote.price), quote.currency)}`} />
+                  <Estimate {...fiatParts(fiatOf(reviewed.amountNau, NAU_PER_COIN, quote.price), quote.currency)} />
                   {Date.now() - quote.at > QUOTE_OLD_MS && <Spoken text={` · price from ${timeAgo(quote.at)}`} />}
                 </Text>
               )}
@@ -1537,7 +1566,7 @@ export function Send() {
             </div>
             {payees.length > 1 && quote && (
               <Text size="xs" c="dimmed" ta="right" mt={-6} className="vault-tabular">
-                <Spoken text={`≈ ${formatFiat(fiatOf(totalNau, NAU_PER_COIN, quote.price), quote.currency)}`} />
+                <Estimate {...fiatParts(fiatOf(totalNau, NAU_PER_COIN, quote.price), quote.currency)} />
                 {Date.now() - quote.at > QUOTE_OLD_MS && <Spoken text={` · price from ${timeAgo(quote.at)}`} />}
               </Text>
             )}
@@ -1574,9 +1603,9 @@ export function Send() {
               <bdi>{reviewed.note}</bdi>
             </Text>
           )}
-          {/* What pressing Send starts: what cannot be undone, and how long it takes. */}
+          {/* What pressing Send starts: what can still be done about it, and how long it takes. */}
           <Text size="sm" c="dimmed">
-            This send cannot be changed once it starts, and {reviewEstimate !== null ? `takes ${formatAbout(reviewEstimate)} on this device` : 'can take a few minutes'}.
+            Once it starts you can stop it, but not change it. It {reviewEstimate !== null ? `takes ${formatAbout(reviewEstimate)} on this device` : 'can take a few minutes'}.
           </Text>
           {sameFor.length > 0 && (
             <Caution title="You sent this recently">
@@ -1636,7 +1665,7 @@ export function Send() {
             <Stack gap="sm">
               {hasPasskey && (
                 <>
-                  <Button leftSection={<IconFingerprint size={16} />} loading={passkeyBusy || (starting && !checking)} disabled={running || checking} onClick={() => void confirmWithPasskey()}>
+                  <Button leftSection={<IconFingerprint size={16} />} loading={passkeyBusy} disabled={running || checking} onClick={() => void confirmWithPasskey()}>
                     Send with passkey
                   </Button>
                   {passkeyError && <ErrorLine>{passkeyError}</ErrorLine>}
@@ -1674,7 +1703,7 @@ export function Send() {
               if (needsApproval) void confirmWithPassword();
               else if (!feeNotAgreed()) void send(askLustration);
             }}
-            loading={checking || (starting && !passkeyBusy)}
+            loading={checking}
             disabled={sendDisabled}
           >
             <Spoken text={`Send ${showNau(totalNau)} NPT${askLustration ? ' anyway' : ''}`} />
@@ -1755,13 +1784,13 @@ export function Send() {
   // What several amounts and the fee come to, and what there is to spend
   // beside it, which a send to one says under its amount.
   const totalNau = typedTotalNau([...payees.map((p) => p.amount), fee], NAU_PER_COIN);
-  const totalEstimate = totalNau !== null && !hidden ? estimatePartsOf(formatNau(totalNau)) : undefined;
+  const totalEstimate = totalNau !== null ? estimatePartsOf(formatNau(totalNau)) : undefined;
   const totalBlock = !hero && (
     <div className="vault-send-total">
       <div>
         <Text fw={600}>Total</Text>
         <Text fw={600} className="vault-tabular">
-          {totalNau === null ? 'Check the amounts' : <Amount nau={totalNau} hidden={hidden} />}
+          {totalNau === null ? 'Check the amounts' : <Amount nau={totalNau} />}
         </Text>
       </div>
       <div>
@@ -1906,7 +1935,7 @@ export function Send() {
           )}
         </span>
         <span className="vault-payee-figure">
-          {nau !== null ? <Amount nau={nau} hidden={hidden} /> : <span className="vault-payee-quiet">{p.amount.trim() === '' ? 'No amount yet' : 'Check the amount'}</span>}
+          {nau !== null ? <Amount nau={nau} /> : <span className="vault-payee-quiet">{p.amount.trim() === '' ? 'No amount yet' : 'Check the amount'}</span>}
         </span>
         <span className="sr-only">Change</span>
       </UnstyledButton>
@@ -2020,15 +2049,29 @@ export function Send() {
                 {sendJob.error}
               </Info>
             )}
-            {/* Under the title "Not sent", the reason without saying so again; then another try, or a report. */}
+            {/* Under the title "Not sent", the reason without saying so again; then
+                what gets it sent, or a report. The form as it failed needs only
+                the node back; an empty or changed one can be filled in again. */}
             {sendJob.ending === 'failed' && (
               <ErrorLine title="Not sent" onClose={dismissResult} role={undefined}>
                 {notSentReason(sendJob.error ?? '')}
                 <Group gap="sm" mt={4}>
-                  <UnstyledButton onClick={refill} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
-                    Fill in the form again
-                  </UnstyledButton>
-                  <UnstyledButton onClick={() => navigate('/settings/report', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link">
+                  {nodeInFailure && (
+                    <>
+                      <UnstyledButton onClick={() => void syncNow()} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
+                        Try again
+                      </UnstyledButton>
+                      <UnstyledButton onClick={() => navigate('/settings/advanced', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className="vault-tap-link">
+                        Node settings
+                      </UnstyledButton>
+                    </>
+                  )}
+                  {!holdsFailed && (
+                    <UnstyledButton onClick={refill} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
+                      Fill in the form again
+                    </UnstyledButton>
+                  )}
+                  <UnstyledButton onClick={() => navigate('/settings/report', { state: { from: 'send' } })} c="var(--v-accent-text)" fz="sm" className={`vault-tap-link${holdsFailed && !nodeInFailure ? ' vault-tap-link-start' : ''}`}>
                     Report a problem
                   </UnstyledButton>
                 </Group>
@@ -2072,7 +2115,7 @@ export function Send() {
             {/* Why Review waits, one look for both reasons: a sentence, no
                 title. The node's own words are on Settings, Advanced. */}
             {!online && <Caution>You are offline. Review works again once you are back online.</Caution>}
-            {online && nodeDown && (
+            {online && nodeDown && !nodeInFailure && (
               <Caution>
                 <span>The node is not answering, so sending has to wait.</span>
                 {/* The same two actions as Home's status line, in the same form. */}

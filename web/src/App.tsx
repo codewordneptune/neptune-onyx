@@ -82,12 +82,14 @@ export function App() {
   // A new screen starts at its top, already when the browser pictures it;
   // the router alone keeps the old scroll position. Home, come back to by its
   // tab or by going back, is where it was left, somewhere down History.
+  // Read here: inside Routes drawn from a given location, the router calls
+  // every move a going back.
   const navigationType = useNavigationType();
+  const returning = navigationType === NavigationType.Pop || (shown.state as typeof KEEP_PLACE | null)?.keepPlace === true;
   const homeScroll = useRef(0);
   const scrollPath = useRef(pathname);
   useLayoutEffect(() => {
     scrollPath.current = pathname;
-    const returning = navigationType === NavigationType.Pop || (shown.state as typeof KEEP_PLACE | null)?.keepPlace === true;
     window.scrollTo(0, pathname === '/' && returning ? homeScroll.current : 0);
     // The rest is read as it stands when the screen changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -327,7 +329,7 @@ export function App() {
         <Routes location={shown}>
           {/* Adding a wallet is for whoever can unlock the one that is there: a locked app offers nothing else. */}
           <Route path="/onboarding" element={account && !addingWallet ? <Navigate to="/" replace /> : account && locked ? <Unlock /> : <Onboarding />} />
-          <Route path="/" element={gate(<Home />)} />
+          <Route path="/" element={gate(<Home returning={returning} />)} />
           <Route path="/receive" element={gate(<Receive />)} />
           <Route path="/send" element={gate(<Send />)} />
           {/* Contacts is a page of Settings; the old address still leads there. */}

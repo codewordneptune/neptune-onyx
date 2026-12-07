@@ -700,12 +700,12 @@ function SettingsSections({ section }: { section: SectionKey }) {
                         </Button>
                       ) : (
                         <Button variant="light" size="compact-sm" className="vault-tap" onClick={() => void requestPersistent()}>
-                          Ask again
+                          Ask the browser again
                         </Button>
                       )}
                       {/* Always there, so the answer is announced as it comes. */}
                       <Text size="sm" c="dimmed" role="status">
-                        {persistAsked ? 'Still not granted.' : ''}
+                        {persistAsked ? 'The browser said no again.' : ''}
                       </Text>
                     </Group>
                   </Caution>
@@ -795,6 +795,9 @@ function SettingsSections({ section }: { section: SectionKey }) {
         <Paper>
           <div className="vault-setting-items">
             <SettingItem name="Node">
+              <Text size="sm" c="dimmed">
+                The node is the server this app asks about the chain and hands your sends to.
+              </Text>
               <TextInput
                 w="100%"
                 label="Node URL"
@@ -1443,7 +1446,7 @@ function PasskeyCard() {
         </Button>
         <Sheet opened={confirmOff} onClose={() => setConfirmOff(false)} title="Turn off passkey unlock">
           <Stack>
-            <Text size="sm">Unlocking then takes the password. Passkey unlock can be set up again here.</Text>
+            <Text size="sm">Unlocking and sending then take the password. Passkey unlock can be set up again here.</Text>
             <Group grow>
               <Button variant="default" onClick={() => setConfirmOff(false)}>
                 Cancel
@@ -1459,7 +1462,7 @@ function PasskeyCard() {
             </Group>
           </Stack>
         </Sheet>
-        {justEnabled && <Done onClose={() => setJustEnabled(false)} focusOnMount>Passkey set up. Next time, unlock with your fingerprint, face or device PIN.</Done>}
+        {justEnabled && <Done onClose={() => setJustEnabled(false)} focusOnMount>Passkey set up. From now on, unlock and approve sends with your fingerprint, face or device PIN.</Done>}
       </SettingItem>
     );
   }
@@ -1467,7 +1470,7 @@ function PasskeyCard() {
     return (
       <SettingItem name="Passkey unlock">
         <Text size="sm" c="dimmed">
-          Unlock with your fingerprint, face or device PIN.
+          Unlock and approve sends with your fingerprint, face or device PIN.
         </Text>
         <Button ref={actionRef} variant="light" aria-label="Set up passkey unlock" disabled={!account || supported === null} onClick={() => setOpen(true)}>
           Set up
@@ -1503,7 +1506,7 @@ function PasskeyCard() {
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!password}>
-            Create
+            Create passkey
           </Button>
         </Group>
         {error && <ErrorLine onClose={() => setError(null)}>{error}</ErrorLine>}
@@ -1540,7 +1543,7 @@ function WalletCard() {
       <Stack>
         <TextInput
           label="Wallet name"
-          description="Only on this device."
+          description="Kept on this device and in your backup file. It is also in the names of files you export."
           value={name}
           maxLength={40}
           error={nameError}
@@ -1630,7 +1633,7 @@ function RemoveWalletCard() {
             This device forgets the wallet, its history and its contacts. The coins stay on the chain, and only the seed phrase or a backup file brings them back.
           </Text>
           {sends.length > 0 && (
-            <Caution title={sends.length === 1 ? 'A send is still pending' : `${sends.length} sends are still pending`}>
+            <Caution title={sends.length === 1 ? 'A send is still waiting for a block' : `${sends.length} sends are still waiting for a block`}>
               <ul className="vault-notice-list">
                 {sends.map((h) => (
                   <li key={h.key}>
@@ -1674,8 +1677,16 @@ function RescanCard() {
   const [lookup, setLookup] = useState<StartLookup>('idle');
   const [started, setStarted] = useState(false);
   const [fast, setFast] = useState(true);
+  // Each press of Rescan is an attempt, and closing the sheet ends it: a
+  // node that answers after Cancel starts nothing.
+  const attempt = useRef(0);
+  const close = () => {
+    attempt.current += 1;
+    setBusy(false);
+    setOpen(false);
+  };
   if (!account) return null;
-  const from = account.birthdayHeight === 0 ? 'the current tip (not set yet)' : `block ${showBlock(account.birthdayHeight)}`;
+  const from = account.birthdayHeight === 0 ? 'the newest block (not set yet)' : `block ${showBlock(account.birthdayHeight)}`;
   // After a fast restore nothing was left out: the index was asked about the
   // whole chain. Saying which blocks "were not scanned" read as a gap where
   // coins might hide. The first payment's block comes from the coins
@@ -1684,11 +1695,13 @@ function RescanCard() {
   const restoredOn = account.restoredAt ? formatDate(account.restoredAt) : '';
   const how = account.restoredAt
     ? firstPayment !== null
-      ? `Found through the node's coin index on ${restoredOn}, which checks the whole chain. First payment: block ${showBlock(firstPayment)}.`
-      : `Found through the node's coin index on ${restoredOn}, which checks the whole chain. No payments to this wallet found.`
+      ? `Found by a fast restore on ${restoredOn}, which checks the whole chain. First payment: block ${showBlock(firstPayment)}.`
+      : `Found by a fast restore on ${restoredOn}, which checks the whole chain. No payments to this wallet found.`
     : `${walletName(account)} was scanned from ${from}.`;
 
   const rescan = async (fast: boolean) => {
+    const mine = ++attempt.current;
+    const ended = () => attempt.current !== mine;
     setBusy(true);
     setStartError(null);
     setRescanError(null);
@@ -1701,7 +1714,7 @@ function RescanCard() {
       try {
         tip = await node.probe();
       } catch {
-        setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
+        if (!ended()) setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
         return;
       }
       if (fast) {
@@ -1709,13 +1722,16 @@ function RescanCard() {
         try {
           indexed = await node.hasCoinIndex();
         } catch {
-          setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
+          if (!ended()) setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
           return;
         }
+        if (ended()) return;
         if (!indexed) {
           setRescanError('This node cannot do a fast rescan, so nothing was changed. Choose Private rescan, or another node.');
           return;
         }
+      } else if (ended()) {
+        return;
       } else if (Number(height) > tip) {
         setStartError(`The chain is only at block ${showBlock(tip)}; enter that or a lower block.`);
         return;
@@ -1726,7 +1742,7 @@ function RescanCard() {
     } catch (e) {
       setRescanError(errorText(e));
     } finally {
-      setBusy(false);
+      if (!ended()) setBusy(false);
     }
   };
 
@@ -1758,11 +1774,11 @@ function RescanCard() {
       {started && (
         <Done onClose={() => setStarted(false)} focusOnMount>Rescan started. The balance and history fill in again as it runs.</Done>
       )}
-      <Sheet opened={open} onClose={() => setOpen(false)} title="Rescan">
+      <Sheet opened={open} onClose={close} title="Rescan">
         <Stack>
           <Text size="sm">
             The balance and History are rebuilt from the chain, and sends keep who they paid, their fees and their notes. Your coins are not affected.
-            {waiting > 0 && ` ${waiting === 1 ? '1 send is' : `${waiting} sends are`} still pending: the rescan keeps ${waiting === 1 ? 'it' : 'them'} as ${waiting === 1 ? 'it is' : 'they are'}.`}
+            {waiting > 0 && ` ${waiting === 1 ? '1 send is' : `${waiting} sends are`} still waiting for a block: the rescan keeps ${waiting === 1 ? 'it' : 'them'} as ${waiting === 1 ? 'it is' : 'they are'}.`}
           </Text>
           <Stack gap={6}>
             <MethodChoice what="rescan" fast={fast} onChange={setFast} />
@@ -1787,7 +1803,7 @@ function RescanCard() {
             </>
           )}
           <Group grow>
-            <Button variant="default" onClick={() => setOpen(false)}>
+            <Button variant="default" onClick={close}>
               Cancel
             </Button>
             <Button loading={busy} onClick={() => void rescan(fast)} disabled={!fast && (!Number(height) || lookup === 'looking')}>

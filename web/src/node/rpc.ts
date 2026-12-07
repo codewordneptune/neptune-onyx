@@ -420,9 +420,9 @@ export class NodeClient {
     return typeof r?.success === 'boolean' ? r.success : null;
   }
 
-  /** Connectivity check for the settings screen: the tip height, or throws. */
-  async probe(): Promise<number> {
-    const header = await this.tipHeader();
-    return header.height;
+  /** Connectivity check for the settings screen: the tip height, or throws. A caller that can go on without the answer gives a shorter wait. */
+  async probe(timeoutMs = this.timeoutMs): Promise<number> {
+    const r = await this.call<{ header: RpcBlockHeader }>('chain_tipHeader', [], timeoutMs);
+    return r.header.height;
   }
 }

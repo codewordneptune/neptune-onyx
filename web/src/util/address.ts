@@ -179,7 +179,7 @@ export function paymentUri(address: string, amount?: string, message?: string, l
  * characters NIP-002 forbids. Percent-encoding is the generator's job.
  */
 export function metaProblem(text: string): string | null {
-  if (new TextEncoder().encode(text).length > 255) return 'At most 255 bytes (about 250 letters)';
+  if (new TextEncoder().encode(text).length > 255) return 'Too long: keep it under about 250 letters.';
   if (FORBIDDEN_IN_META.test(text)) return 'Line breaks and control characters are not allowed';
   return null;
 }

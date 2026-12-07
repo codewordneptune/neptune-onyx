@@ -8,11 +8,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Avatar } from '../components/Avatar';
+import { ContactSearch } from '../components/ContactSearch';
 import { MoreButton } from '../components/MoreButton';
 import { iconSection } from '../app/layout';
 import { Sheet } from '../components/Sheet';
 import { useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
+import { CONTACT_SEARCH_FROM, searchContacts } from '../app/contacts';
 import { ownAddresses } from '../app/ownAddresses';
 import { Done, ErrorLine } from '../components/Notice';
 import { QrScanner } from '../components/QrScanner';
@@ -41,6 +43,10 @@ export function ContactsPanel({ onChanged }: { /** The number of contacts has ch
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  // A long list is searched, by a part of a name or of an address.
+  const [query, setQuery] = useState('');
+  const searchable = (contacts?.length ?? 0) > CONTACT_SEARCH_FROM;
+  const listed = searchable ? searchContacts(contacts ?? [], query) : (contacts ?? []);
   const refocus = (key: string | null) => {
     setTimeout(() => (key ? moreButtons.current.get(key) : null)?.focus() ?? addRef.current?.focus(), 0);
   };
@@ -56,9 +62,8 @@ export function ContactsPanel({ onChanged }: { /** The number of contacts has ch
 
   const remove = async () => {
     if (!removing) return;
-    const list = contacts ?? [];
-    const at = list.findIndex((c) => c.key === removing.key);
-    const next = list[at + 1] ?? list[at - 1] ?? null;
+    const at = listed.findIndex((c) => c.key === removing.key);
+    const next = listed[at + 1] ?? listed[at - 1] ?? null;
     try {
       await services.contacts.remove(removing.key);
       setSaid(`${removing.name} removed.`);
@@ -86,9 +91,10 @@ export function ContactsPanel({ onChanged }: { /** The number of contacts has ch
           )}
           {/* One pattern for adding to a list, as Receive's addresses: the
               rows, then "+ New contact" as the last one. */}
+          {contacts !== null && searchable && <ContactSearch value={query} onChange={setQuery} found={listed.length} all={contacts.length} />}
           {contacts !== null && (
             <div>
-              {contacts.map((c) => (
+              {listed.map((c) => (
                 <div className="vault-row vault-contact" key={c.key}>
                   <Avatar name={c.name} address={c.address} />
                   <div className="vault-contact-text">

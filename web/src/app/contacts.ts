@@ -13,6 +13,19 @@ import type { FileContact } from '../util/contactsCsv';
 const MAX_FILE_NAME = 80;
 /** The most rows one contacts file may hold: as many contacts as a backup file restores. */
 export const MAX_IMPORT_ROWS = 5000;
+/** A list of more contacts than this offers a search: fewer are read at a glance. */
+export const CONTACT_SEARCH_FROM = 8;
+
+/** An address is searched from this many characters on: it is thousands of them from a small alphabet, so fewer are in nearly every one. */
+const ADDRESS_SEARCH_FROM = 4;
+
+/** The contacts a search finds, by a part of the name or of the address, case ignored; all of them while nothing is typed. */
+export function searchContacts<T extends { name: string; address: string }>(contacts: T[], query: string): T[] {
+  const sought = query.trim().toLowerCase();
+  if (!sought) return contacts;
+  const inAddress = sought.length >= ADDRESS_SEARCH_FROM;
+  return contacts.filter((c) => c.name.toLowerCase().includes(sought) || (inAddress && c.address.toLowerCase().includes(sought)));
+}
 
 /**
  * What importing a contacts file would do, row by row, before anything is

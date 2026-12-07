@@ -271,10 +271,11 @@ export function Onboarding() {
       let height = imported && (fromTip || fastRestore) ? 0 : when === 'unknown' ? 1 : Number(birthday) || 1;
       if (!imported) {
         // A fresh account has nothing before the current tip. If the node
-        // cannot be reached now, 0 marks the height as unknown and the first
-        // successful sync starts at the tip it sees.
+        // cannot be reached now, or keeps the question without answering, 0
+        // marks the height as unknown and the first successful sync starts
+        // at the tip it sees.
         try {
-          height = Math.max(1, await node().probe());
+          height = Math.max(1, await node().probe(TIP_WAIT_MS));
         } catch {
           height = 0;
         }
@@ -784,7 +785,7 @@ function FileStep({ busy, error, onFile, onBack, onPicking }: { busy: boolean; e
               {fast ? `Restores in seconds. ${FAST_LEARNS}` : "Scans every block from the file's start on this device. The node learns nothing about your coins."}
             </Text>
             <UnstyledButton onClick={(e) => openChoice(e, () => setOptionsOpen(true))} aria-expanded={false} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
-              Change
+              Change how to restore
             </UnstyledButton>
           </Stack>
         )}
@@ -861,6 +862,8 @@ interface Chip {
 }
 
 const CHECKS = 5;
+/** How long making a new wallet waits for the node to say where the chain is: a node in order answers at once, and the wallet can be made without the answer. */
+const TIP_WAIT_MS = 5000;
 
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
@@ -1052,7 +1055,7 @@ function ImportStep({
               <Spoken text={restoreSummary} />
             </Text>
             <UnstyledButton onClick={(e) => openChoice(e, () => setOptionsOpen(true))} aria-expanded={false} c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start">
-              Change
+              Change how to restore
             </UnstyledButton>
           </Stack>
         )}
