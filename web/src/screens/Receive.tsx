@@ -632,7 +632,7 @@ export function Receive() {
                     else rowButtons.current.delete(k);
                   }}
                 >
-                  <Text span size="md" className="vault-row-title">
+                  <Text span size="md" fw={600} className="vault-row-title">
                     {name ? <bdi>{name}</bdi> : number}
                   </Text>
                 </UnstyledButton>

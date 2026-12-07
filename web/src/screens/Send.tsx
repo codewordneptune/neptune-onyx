@@ -1505,7 +1505,7 @@ export function Send() {
               {/* As under the balance: the price's age once it is getting old, its source in Settings, Currency. */}
               {quote && (
                 <Text size="sm" c="dimmed" className="vault-tabular">
-                  <Spoken text={`≈ ${formatFiat(fiatOf(reviewed.amountNau, NAU_PER_COIN, quote.price), quote.currency)}`} />
+                  <Estimate {...fiatParts(fiatOf(reviewed.amountNau, NAU_PER_COIN, quote.price), quote.currency)} />
                   {Date.now() - quote.at > QUOTE_OLD_MS && <Spoken text={` · price from ${timeAgo(quote.at)}`} />}
                 </Text>
               )}
@@ -1560,7 +1560,7 @@ export function Send() {
             </div>
             {payees.length > 1 && quote && (
               <Text size="xs" c="dimmed" ta="right" mt={-6} className="vault-tabular">
-                <Spoken text={`≈ ${formatFiat(fiatOf(totalNau, NAU_PER_COIN, quote.price), quote.currency)}`} />
+                <Estimate {...fiatParts(fiatOf(totalNau, NAU_PER_COIN, quote.price), quote.currency)} />
                 {Date.now() - quote.at > QUOTE_OLD_MS && <Spoken text={` · price from ${timeAgo(quote.at)}`} />}
               </Text>
             )}

@@ -470,8 +470,12 @@ h3.mantine-Title-root.vault-prose-heading {
   border: 1px solid var(--v-field-border);
   color: var(--v-text);
 }
-.mantine-Input-input:hover {
-  border-color: var(--v-field-border-hover);
+/* Under a mouse only, as every hover here is: on a touch screen the last
+   thing tapped stays hovered, and would keep its edge or its underline. */
+@media (hover: hover) and (pointer: fine) {
+  .mantine-Input-input:hover {
+    border-color: var(--v-field-border-hover);
+  }
 }
 /* A field in error keeps a red edge, focused or not; the rules here would
    otherwise hide the library's own. */
@@ -514,21 +518,32 @@ h3.mantine-Title-root.vault-prose-heading {
 /* The chosen segment must read at a glance in both palettes: on the white
    light card the track is a shade darker and the pill is white with a soft
    lift, since two near-white greys alone do not separate. */
+/* The size of Receive's switch (.vault-tabs): each choice fills the track's
+   height and stays a full target, and the pill is drawn 3 px inside it. */
 .mantine-SegmentedControl-root {
   background: var(--v-segment-track);
   border: 0;
   box-shadow: var(--v-segment-ring);
-  padding: 4px;
+  padding: 0;
 }
 /* The chosen pill stands only 1.3:1 off its track, so it has an edge of
    3:1, and its label is semibold over regular ones, as the side rail's
    current tab is bold: a colour change alone is a cue by colour only. */
 .mantine-SegmentedControl-indicator {
+  background: none;
+  box-shadow: none;
+}
+.mantine-SegmentedControl-indicator::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: calc(var(--mantine-radius-sm) - 3px);
   background: var(--v-segment-active);
   box-shadow: inset 0 0 0 1px var(--v-control-edge), var(--v-segment-shadow);
 }
 .mantine-SegmentedControl-label {
   color: var(--v-muted);
+  font-size: var(--v-fs-sm);
   font-weight: 400;
 }
 .mantine-SegmentedControl-label[data-active] {
@@ -755,8 +770,10 @@ button.vault-network:focus-visible {
   flex: none;
   color: var(--v-muted);
 }
-.vault-choice-field:hover {
-  border-color: var(--v-field-border-hover);
+@media (hover: hover) and (pointer: fine) {
+  .vault-choice-field:hover {
+    border-color: var(--v-field-border-hover);
+  }
 }
 .vault-choice-field:focus-visible,
 .vault-choice-field[aria-expanded='true'] {
@@ -2397,9 +2414,11 @@ html {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.vault-tap-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .vault-tap-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 /* One that cannot be pressed yet (Send's Clear on an empty form) does not act like a link. */
 .vault-tap-link:disabled {
@@ -2543,9 +2562,11 @@ html {
 .vault-tabs .mantine-Tabs-tab:focus-visible {
   outline-offset: -2px;
 }
-.vault-tabs .mantine-Tabs-tab:hover {
-  background: transparent;
-  color: var(--v-text);
+@media (hover: hover) and (pointer: fine) {
+  .vault-tabs .mantine-Tabs-tab:hover {
+    background: transparent;
+    color: var(--v-text);
+  }
 }
 .vault-tabs .mantine-Tabs-tab[data-active] {
   color: var(--v-text);
@@ -2984,9 +3005,11 @@ html {
   color: var(--v-accent-text);
   padding: 6px 8px;
 }
-.vault-lock-other:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .vault-lock-other:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* Appearance: each theme as a small picture of the app in it, its colours
@@ -3107,8 +3130,10 @@ html {
 .vault-setting summary::-webkit-details-marker {
   display: none;
 }
-.vault-setting summary:hover {
-  color: var(--v-text);
+@media (hover: hover) and (pointer: fine) {
+  .vault-setting summary:hover {
+    color: var(--v-text);
+  }
 }
 .vault-setting-chevron {
   flex: none;
@@ -3236,11 +3261,13 @@ html {
   font-size: var(--v-fs-sm);
   font-weight: 400;
 }
-.vault-sheet-backed .mantine-Modal-close.vault-sheet-back:hover {
-  background: none;
-  color: var(--v-accent-text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .vault-sheet-backed .mantine-Modal-close.vault-sheet-back:hover {
+    background: none;
+    color: var(--v-accent-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .vault-sheet-back > svg {
   width: 16px;
@@ -3785,11 +3812,23 @@ html {
   flex-direction: column;
   gap: 6px;
 }
+/* A notice's close: the small, quiet cross of a sheet's or a toast's, in
+   a target a finger finds. */
 .vault-notice-close.vault-notice-close {
   flex: none;
   min-width: 40px;
   min-height: 40px;
   margin: -12px -12px -12px 0;
+  color: var(--v-text-2);
+}
+.vault-notice-close > svg {
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .vault-notice-close:hover {
+    color: var(--v-text);
+  }
 }
 /* A notice that stands on the page between cards, as Home's do, is a card
    of its own: the cards' surface, and an edge in its colour where it has
@@ -3812,23 +3851,11 @@ main .vault-done:not(.mantine-Paper-root *, .mantine-Modal-content *, .vault-not
 }
 main .vault-error-line:not(.mantine-Paper-root *, .mantine-Modal-content *, .vault-notice *) {
   border-color: color-mix(in srgb, var(--v-danger-text) 35%, var(--v-surface));
-/* A notice's close: the small, quiet cross of a sheet's or a toast's, in
-   a target a finger finds. */
 }
 /* Its close sits in the card's corner, so the text and actions keep the
    card's whole width; the title alone keeps clear of it. */
 main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-Modal-content *, .vault-notice *) > .vault-notice-close.vault-notice-close {
   position: absolute;
-  color: var(--v-text-2);
-}
-.vault-notice-close > svg {
-  width: 16px;
-  height: 16px;
-}
-@media (hover: hover) and (pointer: fine) {
-  .vault-notice-close:hover {
-    color: var(--v-text);
-  }
   top: 4px;
   right: 4px;
   margin: 0;
@@ -3909,8 +3936,10 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
   font-size: var(--v-fs-sm);
   color: #5a6a7e;
 }
-.vault-qr-code:hover .vault-qr-foot {
-  color: #15202e;
+@media (hover: hover) and (pointer: fine) {
+  .vault-qr-code:hover .vault-qr-foot {
+    color: #15202e;
+  }
 }
 .vault-qr-foot-mouse {
   display: none;
@@ -4664,8 +4693,10 @@ main :is(.vault-notice, .vault-error-line):not(.mantine-Paper-root *, .mantine-M
 .vault-error-title {
   font-weight: 600;
 }
+/* A sentence, spaced as the description beside it: the library packs its lines at 1.2. */
 .mantine-InputWrapper-error {
   font-size: var(--v-fs-sm);
+  line-height: var(--mantine-line-height-sm);
 }
 /* A field in error keeps its red edge when it takes focus, so focus shows
    as an edge inside it, thickening the red. */
