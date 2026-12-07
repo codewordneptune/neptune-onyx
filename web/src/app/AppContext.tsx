@@ -13,6 +13,7 @@ import type { Services } from './services';
 import { useScreenWakeLock, type WakeLockState } from './wakeLock';
 import { clearSendDraft, sendRecorded } from './sendDraft';
 import { forgetOwnAddresses } from './ownAddresses';
+import { forgetHistoryViews } from './historyView';
 import { forgetReceiveVisit, forgetReceiveVisits } from './receiveVisit';
 import { notSentReason, SENDING_UNTIL_CONFIRMED, SENT_WAITING, UNANSWERED_TITLE } from './words';
 import { errorText } from './errorText';
@@ -252,8 +253,13 @@ export function AppProvider({ services, children }: { services: Services; childr
   // The wallet on screen: a read begun for another one, overtaken by a switch, leaves the screen alone.
   const shownId = useRef(accountId);
   shownId.current = accountId;
-  // What the session keeps of Receive ends at a change of wallet.
+  // What the session keeps of a wallet's screens ends with its turn:
+  // History's search at a lock, Receive's visit at a change of wallet.
   useEffect(() => {
+    if (locked) forgetHistoryViews();
+  }, [locked]);
+  useEffect(() => {
+    forgetHistoryViews();
     forgetReceiveVisits();
   }, [accountId]);
   // Loaded means read with the wallet unlocked. A locked wallet reads as
