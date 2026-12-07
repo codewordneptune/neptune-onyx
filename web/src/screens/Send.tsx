@@ -374,6 +374,14 @@ export function Send() {
   // someone else.
   const draft = account && !prefill && !arrival?.fresh && !arrival?.link ? sendDraft(account.id) : undefined;
   const [step, setStep] = useState<Step>('form');
+  // A contact or the shortcut is read once and taken off its history entry,
+  // as a link is further down: what is typed after it is a draft like any
+  // other, found again after a lock or on going back.
+  useEffect(() => {
+    if (arrival?.recipient === undefined && !arrival?.fresh) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
   const [recipient, setRecipient] = useState(prefill ?? draft?.recipient ?? '');
   // The last successfully sent recipient, offered for saving as a contact.
   // A send that finished while the app was locked is still offered.
