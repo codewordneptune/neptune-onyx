@@ -350,7 +350,9 @@ export function Send() {
   const unansweredCheckedAt = jobRow && jobRow.status === 'pending' && handOver(jobRow, unanswered) === 'absent' ? (jobRow.mempoolCheckedAt ?? null) : null;
   // Whether an address is this wallet's own, so a send to it says "yourself".
   const { isOwn, sends: pendingSends, onHoldNau } = usePendingSends();
-  // Amounts hidden on Home stay hidden here, the review and its errors included.
+  // Amounts hidden on Home stay hidden here where they are the wallet's own:
+  // what is spendable, Max, and a send once it is under way. What the person
+  // typed shows, on the form as on the review.
   const hidden = services.settings.hideBalance ?? false;
   const spendableText = `Spendable ${hidden ? '••••' : showNau(balance.spendableNau)} NPT`;
   // The node did not answer as a node at the last sync: sending would fail the same way.
@@ -1757,13 +1759,13 @@ export function Send() {
   // What several amounts and the fee come to, and what there is to spend
   // beside it, which a send to one says under its amount.
   const totalNau = typedTotalNau([...payees.map((p) => p.amount), fee], NAU_PER_COIN);
-  const totalEstimate = totalNau !== null && !hidden ? estimatePartsOf(formatNau(totalNau)) : undefined;
+  const totalEstimate = totalNau !== null ? estimatePartsOf(formatNau(totalNau)) : undefined;
   const totalBlock = !hero && (
     <div className="vault-send-total">
       <div>
         <Text fw={600}>Total</Text>
         <Text fw={600} className="vault-tabular">
-          {totalNau === null ? 'Check the amounts' : <Amount nau={totalNau} hidden={hidden} />}
+          {totalNau === null ? 'Check the amounts' : <Amount nau={totalNau} />}
         </Text>
       </div>
       <div>
@@ -1908,7 +1910,7 @@ export function Send() {
           )}
         </span>
         <span className="vault-payee-figure">
-          {nau !== null ? <Amount nau={nau} hidden={hidden} /> : <span className="vault-payee-quiet">{p.amount.trim() === '' ? 'No amount yet' : 'Check the amount'}</span>}
+          {nau !== null ? <Amount nau={nau} /> : <span className="vault-payee-quiet">{p.amount.trim() === '' ? 'No amount yet' : 'Check the amount'}</span>}
         </span>
         <span className="sr-only">Change</span>
       </UnstyledButton>
