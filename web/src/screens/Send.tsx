@@ -1265,6 +1265,13 @@ export function Send() {
   const nodeInFailure = holdsFailed && online && nodeDown;
 
   const running = Boolean(sendJob && !sendJob.done);
+  // Stop is offered from the first moment, as a slow node can keep the coins
+  // step going for minutes, and no longer once the proof is being handed
+  // over. Its question goes with the offer.
+  const stoppable = running && sendJob?.progress.stage !== 'confirming' && sendJob?.progress.stage !== 'submitting';
+  useEffect(() => {
+    if (!stoppable) setConfirmStop(false);
+  }, [stoppable]);
   // A send the node took shows on its own until Done, in place of the form.
   const sentShown = Boolean(sendJob?.done && sendJob.ending === 'sent' && sendJob.outcome);
   // The circle the review showed: the contact a send pays, or a plain one
@@ -1350,8 +1357,7 @@ export function Send() {
                       : 'Keep the app open and in front until this finishes. You can use its other screens; leaving the app pauses the send.'}
                 </Text>
                 {waitingLink && <Text size="sm">A payment request is waiting: it opens when this send ends.</Text>}
-                {/* From the first moment, as a slow node can keep the coins step going for minutes; not once the proof is being handed over. */}
-                {stage !== 'confirming' && stage !== 'submitting' && (
+                {stoppable && (
                   <UnstyledButton type="button" onClick={() => setConfirmStop(true)} disabled={stopping} c="var(--v-danger-text)" fw={600} className="vault-tap-link">
                     {stopping ? 'Stopping…' : 'Stop'}
                   </UnstyledButton>
