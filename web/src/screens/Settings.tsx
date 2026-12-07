@@ -1677,6 +1677,14 @@ function RescanCard() {
   const [lookup, setLookup] = useState<StartLookup>('idle');
   const [started, setStarted] = useState(false);
   const [fast, setFast] = useState(true);
+  // Each press of Rescan is an attempt, and closing the sheet ends it: a
+  // node that answers after Cancel starts nothing.
+  const attempt = useRef(0);
+  const close = () => {
+    attempt.current += 1;
+    setBusy(false);
+    setOpen(false);
+  };
   if (!account) return null;
   const from = account.birthdayHeight === 0 ? 'the newest block (not set yet)' : `block ${showBlock(account.birthdayHeight)}`;
   // After a fast restore nothing was left out: the index was asked about the
@@ -1692,6 +1700,8 @@ function RescanCard() {
     : `${walletName(account)} was scanned from ${from}.`;
 
   const rescan = async (fast: boolean) => {
+    const mine = ++attempt.current;
+    const ended = () => attempt.current !== mine;
     setBusy(true);
     setStartError(null);
     setRescanError(null);
@@ -1704,7 +1714,7 @@ function RescanCard() {
       try {
         tip = await node.probe();
       } catch {
-        setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
+        if (!ended()) setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
         return;
       }
       if (fast) {
@@ -1712,13 +1722,16 @@ function RescanCard() {
         try {
           indexed = await node.hasCoinIndex();
         } catch {
-          setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
+          if (!ended()) setRescanError('The node is not answering, so nothing was changed. Try again when it does.');
           return;
         }
+        if (ended()) return;
         if (!indexed) {
           setRescanError('This node cannot do a fast rescan, so nothing was changed. Choose Private rescan, or another node.');
           return;
         }
+      } else if (ended()) {
+        return;
       } else if (Number(height) > tip) {
         setStartError(`The chain is only at block ${showBlock(tip)}; enter that or a lower block.`);
         return;
@@ -1729,7 +1742,7 @@ function RescanCard() {
     } catch (e) {
       setRescanError(errorText(e));
     } finally {
-      setBusy(false);
+      if (!ended()) setBusy(false);
     }
   };
 
@@ -1761,7 +1774,7 @@ function RescanCard() {
       {started && (
         <Done onClose={() => setStarted(false)} focusOnMount>Rescan started. The balance and history fill in again as it runs.</Done>
       )}
-      <Sheet opened={open} onClose={() => setOpen(false)} title="Rescan">
+      <Sheet opened={open} onClose={close} title="Rescan">
         <Stack>
           <Text size="sm">
             The balance and History are rebuilt from the chain, and sends keep who they paid, their fees and their notes. Your coins are not affected.
@@ -1790,7 +1803,7 @@ function RescanCard() {
             </>
           )}
           <Group grow>
-            <Button variant="default" onClick={() => setOpen(false)}>
+            <Button variant="default" onClick={close}>
               Cancel
             </Button>
             <Button loading={busy} onClick={() => void rescan(fast)} disabled={!fast && (!Number(height) || lookup === 'looking')}>
