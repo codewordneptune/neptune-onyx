@@ -1540,7 +1540,7 @@ function WalletCard() {
       <Stack>
         <TextInput
           label="Wallet name"
-          description="Only on this device."
+          description="Kept on this device and in your backup file. It is also in the names of files you export."
           value={name}
           maxLength={40}
           error={nameError}
