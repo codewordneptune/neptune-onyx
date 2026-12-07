@@ -1597,9 +1597,9 @@ export function Send() {
               <bdi>{reviewed.note}</bdi>
             </Text>
           )}
-          {/* What pressing Send starts: what cannot be undone, and how long it takes. */}
+          {/* What pressing Send starts: what can still be done about it, and how long it takes. */}
           <Text size="sm" c="dimmed">
-            This send cannot be changed once it starts, and {reviewEstimate !== null ? `takes ${formatAbout(reviewEstimate)} on this device` : 'can take a few minutes'}.
+            Once it starts you can stop it, but not change it. It {reviewEstimate !== null ? `takes ${formatAbout(reviewEstimate)} on this device` : 'can take a few minutes'}.
           </Text>
           {sameFor.length > 0 && (
             <Caution title="You sent this recently">
