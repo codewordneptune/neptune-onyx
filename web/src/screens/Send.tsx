@@ -286,6 +286,7 @@ function AmountField({ inputRef, who, value, onChange, onBlur, error, estimate, 
       <Input
         id={id}
         ref={inputRef}
+        size="md"
         inputMode="decimal"
         autoComplete="off"
         placeholder="0"
