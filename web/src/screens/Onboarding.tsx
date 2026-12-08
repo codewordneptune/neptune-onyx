@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { AlreadyHereError, UnlockCancelledError, WALLET_NAME_MAX, WalletNameTakenError } from '../app/accounts';
 import { showBlock, useApp } from '../app/AppContext';
+import { useBackSteps } from '../app/backCloses';
 import { errorText } from '../app/errorText';
 import { nodeFor } from '../app/services';
 import { PocLine } from '../components/PocNotice';
@@ -28,6 +29,7 @@ import { notifications } from '@mantine/notifications';
 import { MAX_BACKUP_BYTES, parseBackupFile, WrongPasswordError } from '../storage/envelope';
 import { Spoken } from '../components/Spoken';
 import { PasswordField } from '../components/PasswordField';
+import { Sheet } from '../components/Sheet';
 
 type Step = 'welcome' | 'existing' | 'show' | 'confirm' | 'password' | 'import' | 'file' | 'twin' | 'twinPassword';
 
@@ -72,6 +74,8 @@ function dropLegacyDraft() {
 export function Onboarding() {
   const { services, account, setAccount, switchNetwork, switchAccount, adoptNetwork, pauseSync, network: currentNetwork } = useApp();
   const navigate = useNavigate();
+  // Setup ends on Home, in place of the entry its steps keep for Back.
+  const leave = () => navigate('/', { replace: true });
   // Adding a wallet next to an existing one: same steps, a way back to it.
   const location = useLocation();
   const adding = Boolean(account) && new URLSearchParams(location.search).has('add');
@@ -288,7 +292,7 @@ export function Onboarding() {
       setAccount({ ...record, backupConfirmed: true });
       // Made on another network than the app was on: the app goes with it.
       if (record.network !== currentNetwork) adoptNetwork(record.network);
-      navigate('/');
+      leave();
     } catch (e) {
       if (e instanceof WalletNameTakenError) setNameError(e.message);
       else setError(errorText(e));
@@ -324,7 +328,7 @@ export function Onboarding() {
           autoClose: false,
         });
       }
-      navigate('/');
+      leave();
     } catch (e) {
       if (e instanceof AlreadyHereError) {
         setTwin({ account: e.account, viaFile: true });
@@ -339,7 +343,7 @@ export function Onboarding() {
   const openTwin = async () => {
     if (!twin) return;
     setPhrase([]);
-    navigate('/');
+    leave();
     if (services.accounts.currentAccountId !== twin.account.id) await switchAccount(twin.account.id);
   };
 
@@ -366,8 +370,36 @@ export function Onboarding() {
     setAccount((await services.db.get('accounts', twin.account.id)) ?? twin.account);
     if (twin.account.network !== currentNetwork) adoptNetwork(twin.account.network);
     setBusy(false);
-    navigate('/');
+    leave();
   };
+
+  // Each step's way back, for its Back link and for the phone's or the
+  // browser's Back, which would otherwise leave setup and its phrase.
+  const [discardAsked, setDiscardAsked] = useState(false);
+  const discardPhrase = () => {
+    setDiscardAsked(false);
+    markUnfinished(false);
+    setPhrase([]);
+    setRevealed(false);
+    setStep('welcome');
+  };
+  const before: Record<Exclude<Step, 'welcome' | 'show'>, Step> = {
+    existing: 'welcome',
+    confirm: 'show',
+    password: imported ? 'import' : 'confirm',
+    import: 'existing',
+    file: 'existing',
+    twin: twin?.viaFile ? 'file' : 'import',
+    twinPassword: 'twin',
+  };
+  const stepBack = () => {
+    if (busy || step === 'welcome') return;
+    if (step !== 'show') setStep(before[step]);
+    // Words that were shown may be on paper by now: asked before they go.
+    else if (revealed) setDiscardAsked(true);
+    else discardPhrase();
+  };
+  useBackSteps(step !== 'welcome', stepBack);
 
   const interruptedNotice = interrupted && (
     <Caution
@@ -524,7 +556,7 @@ export function Onboarding() {
       {step === 'existing' && (
         <Paper>
           <Stack>
-            <StepTop onBack={() => setStep('welcome')} />
+            <StepTop onBack={stepBack} />
             <Title order={2} tabIndex={-1} className="vault-step-title">Restore your wallet</Title>
             <Text size="sm" c="dimmed">
               The seed phrase is the 18 words you wrote down; a backup file is the encrypted copy this app saves.
@@ -539,7 +571,7 @@ export function Onboarding() {
       {step === 'show' && (
         <Paper>
           <Stack>
-            <StepTop count="Step 1 of 3" onBack={() => { markUnfinished(false); setPhrase([]); setRevealed(false); setStep('welcome'); }} />
+            <StepTop count="Step 1 of 3" onBack={stepBack} />
             <Title order={2} tabIndex={-1} className="vault-step-title">
               <span className="sr-only">Step 1 of 3: </span>
               Write down these 18 words: your seed phrase
@@ -586,13 +618,26 @@ export function Onboarding() {
               </Stack>
             )}
           </Stack>
+          <Sheet opened={discardAsked} onClose={() => setDiscardAsked(false)} title="Discard this seed phrase?">
+            <Stack>
+              <Text size="sm">These 18 words will not be kept, and a new wallet gets a new phrase. If you wrote them down, cross them out: they belong to no wallet.</Text>
+              <Group grow>
+                <Button variant="default" onClick={() => setDiscardAsked(false)} data-autofocus>
+                  Keep it
+                </Button>
+                <Button color="red" onClick={discardPhrase}>
+                  Discard
+                </Button>
+              </Group>
+            </Stack>
+          </Sheet>
         </Paper>
       )}
 
       {step === 'confirm' && (
         <Paper>
           <Stack>
-            <StepTop label="Show the words again" count="Step 2 of 3" onBack={() => setStep('show')} />
+            <StepTop label="Show the words again" count="Step 2 of 3" onBack={stepBack} />
             <Title order={2} tabIndex={-1} className="vault-step-title">
               <span className="sr-only">Step 2 of 3: </span>
               Check your seed phrase
@@ -648,7 +693,7 @@ export function Onboarding() {
           onSubmit={finish}
           stepLabel={imported ? 'Step 2 of 2' : 'Step 3 of 3'}
           actionLabel={imported ? 'Restore wallet' : 'Create wallet'}
-          onBack={() => setStep(imported ? 'import' : 'confirm')}
+          onBack={stepBack}
           defaultName={adding ? defaultName : undefined}
           nameError={nameError}
           onNameEdit={() => setNameError(null)}
@@ -678,11 +723,11 @@ export function Onboarding() {
               setStep('twin');
             } else setStep('password');
           }}
-          onBack={() => setStep('existing')}
+          onBack={stepBack}
         />
       )}
 
-      {step === 'file' && <FileStep busy={busy} error={error} onFile={importFile} onBack={() => setStep('existing')} onPicking={() => services.accounts.holdBackgroundLock()} />}
+      {step === 'file' && <FileStep busy={busy} error={error} onFile={importFile} onBack={stepBack} onPicking={() => services.accounts.holdBackgroundLock()} />}
 
       {step === 'twin' && twin && (
         <TwinStep
@@ -691,7 +736,7 @@ export function Onboarding() {
           open={services.accounts.currentAccountId === twin.account.id}
           onOpen={() => void openTwin()}
           onNewPassword={() => setStep('twinPassword')}
-          onBack={() => setStep(twin.viaFile ? 'file' : 'import')}
+          onBack={stepBack}
         />
       )}
 
@@ -701,7 +746,7 @@ export function Onboarding() {
           error={error}
           onSubmit={(password) => void resetTwin(password)}
           actionLabel="Set password and open"
-          onBack={() => setStep('twin')}
+          onBack={stepBack}
           title={`A new password for ${walletName(twin.account)}`}
           lead="The seed phrase you typed proves the wallet is yours. Its contacts, notes and History stay as they are."
         />
