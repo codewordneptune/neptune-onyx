@@ -90,6 +90,10 @@ pub struct SendRequest {
     pub amount_nau: Option<String>,
     #[serde(default)]
     pub fee_nau: Option<String>,
+    /// The viewing-address key the change goes to, as the ledger's
+    /// `change_key` chose it. None: the first generation key.
+    #[serde(default)]
+    pub change_viewing_index: Option<u64>,
 }
 
 /// An amount: the exact nau when given, else the decimal text.
@@ -220,6 +224,20 @@ pub fn plan_inputs(unspent: &[StoredUtxo], request: &SendRequest, now_ms: u64) -
     })
 }
 
+/// The change of a send built against `build_height`, announced on chain so
+/// the ordinary scan finds it and no expected-UTXO bookkeeping is needed.
+/// A key of its own for each send keeps sends from sharing a receiver
+/// identifier, and a viewing key's announcement is short.
+pub fn change_output(account: &mut Account, request: &SendRequest, build_height: u64, amount: NativeCurrencyAmount) -> TxOutput {
+    let (kind, index) = match request.change_viewing_index {
+        Some(index) => (KeyKind::Viewing, index),
+        None => (KeyKind::Generation, 0),
+    };
+    let address = account.key(kind, index).to_address();
+    let randomness = account.entropy().generate_sender_randomness(build_height.into(), address.privacy_digest());
+    TxOutput::onchain_native_currency(amount, randomness, address, true)
+}
+
 /// Build the transaction details and primitive witness for a send.
 ///
 /// `snapshot` must be the node's answer to the membership-proof request from
@@ -312,8 +330,6 @@ pub fn build_send(
         ));
     }
 
-    // Change back to our first generation key, announced on chain so the
-    // ordinary scan finds it and no expected-UTXO bookkeeping is needed.
     let total_in: NativeCurrencyAmount = unlocked
         .iter()
         .map(|u| u.utxo.get_native_currency_amount())
@@ -328,16 +344,7 @@ pub fn build_send(
         .checked_sub(&total_out)
         .ok_or_else(|| anyhow!("change underflow"))?;
     let change_nau = if change_amount.is_positive() {
-        let change_address = account.key(KeyKind::Generation, 0).to_address();
-        let change_randomness = account
-            .entropy()
-            .generate_sender_randomness(tip_header.height, change_address.privacy_digest());
-        outputs.push(TxOutput::onchain_native_currency(
-            change_amount,
-            change_randomness,
-            change_address,
-            true,
-        ));
+        outputs.push(change_output(account, request, tip_height, change_amount));
         Some(amount::to_nau_string(change_amount))
     } else {
         None

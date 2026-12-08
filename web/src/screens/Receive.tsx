@@ -116,7 +116,7 @@ type Tab = 'address' | 'request';
 const QR_OPTIONS = { type: 'image/png' as const, width: 1200, margin: 2, errorCorrectionLevel: 'L' as const };
 
 export function Receive() {
-  const { services, account, history, utxos, checkIncoming, loaded } = useApp();
+  const { services, account, history, utxos, checkIncoming, loaded, sendJob } = useApp();
   const navigate = useNavigate();
   const entries = useHistoryEntries();
   const coins = useMemo(() => coinsByKey(utxos), [utxos]);
@@ -508,7 +508,10 @@ export function Receive() {
   // screen. Once the next one would be past the last offered, New address
   // rests with its line, and focus goes to the row just added.
   const ofKind = (k: string) => (k.startsWith(`${kind}:`) ? Number(k.slice(kind.length + 1)) : -1);
-  const takenUpTo = Math.max(0, index, ...[...Object.keys(labels), ...given, ...payments.keys()].map(ofKind).filter(Number.isSafeInteger));
+  // Nor one a send's change is going to, while that send is being made or
+  // is not settled: whoever held the address would read the change.
+  const changeKeys = [sendJob && !sendJob.done ? sendJob.changeKey : undefined, ...history.filter((h) => h.kind === 'sent' && h.status !== 'confirmed').map((h) => h.changeKey)].filter((k): k is string => typeof k === 'string');
+  const takenUpTo = Math.max(0, index, ...[...Object.keys(labels), ...given, ...payments.keys(), ...changeKeys].map(ofKind).filter(Number.isSafeInteger));
   const nextNew = Math.max(used, takenUpTo + 1);
   const canNew = nextNew <= furthest;
   const nextUnused = () => {

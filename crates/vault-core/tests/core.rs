@@ -342,6 +342,7 @@ fn input_planning_picks_largest_first_and_reports_shortfall() {
         accept_lustration: false,
         amount_nau: None,
         fee_nau: None,
+        change_viewing_index: None,
     };
     let plan = plan_inputs(&unspent, &request, 0).unwrap();
     // Largest first: 5 alone covers 2.6, so one input, one lock-script proof.
@@ -367,6 +368,7 @@ fn input_planning_picks_largest_first_and_reports_shortfall() {
         accept_lustration: false,
         amount_nau: Some(amount::to_nau_string(amount::parse("5.5").unwrap())),
         fee_nau: Some(amount::to_nau_string(amount::parse("0.1").unwrap())),
+        change_viewing_index: None,
     };
     let (a, f) = exact.amounts().unwrap();
     assert_eq!(amount::format(a), "5.5");
@@ -377,8 +379,6 @@ fn input_planning_picks_largest_first_and_reports_shortfall() {
     assert!(negative.amounts().is_err());
 }
 
-/// A send pays a list of recipients; the list's total is what the inputs
-/// must cover, and a request from before the list pays its one recipient.
 /// Another wallet of the same seed phrase sends its change to a symmetric
 /// key: the coin is found, counted as this seed's own, and its key can
 /// unlock it. A fast restore asks the node's index about these keys too.
@@ -416,6 +416,8 @@ fn scan_finds_a_coin_on_a_symmetric_key() {
     assert_eq!(old.symmetric, 0);
 }
 
+/// A send pays a list of recipients; the list's total is what the inputs
+/// must cover, and a request from before the list pays its one recipient.
 #[test]
 fn a_send_pays_a_list_of_recipients() {
     use vault_core::send::Payment;
@@ -430,6 +432,7 @@ fn a_send_pays_a_list_of_recipients() {
         accept_lustration: false,
         amount_nau: None,
         fee_nau: Some(nau("0.1")),
+        change_viewing_index: None,
     };
     let payments = request.payments().unwrap();
     assert_eq!(payments.iter().map(|(r, _)| r.as_str()).collect::<Vec<_>>(), ["nolgam1a", "nolgam1b", "nolgam1c"]);
@@ -464,6 +467,56 @@ fn a_send_pays_a_list_of_recipients() {
     // A negative amount anywhere in the list is refused.
     let negative = SendRequest { payments: vec![payment("nolgam1a", "1"), Payment { amount_nau: Some("-1".into()), ..payment("nolgam1b", "1") }], ..request };
     assert!(negative.amounts().is_err());
+}
+
+/// A send's change goes to the viewing-address key its request names, and
+/// the scan finds it there as this seed's own; a request that names none
+/// sends it to the first generation key.
+#[test]
+fn change_goes_to_the_viewing_key_the_request_names() {
+    use vault_core::send::change_output;
+    let mut account = account();
+    let request = SendRequest {
+        payments: vec![],
+        recipient: String::new(),
+        amount: "1".into(),
+        fee: "0.1".into(),
+        accept_lustration: false,
+        amount_nau: None,
+        fee_nau: None,
+        change_viewing_index: Some(4),
+    };
+    let kernel_of = |output: &neptune_wallet::transaction_output::TxOutput| {
+        TransactionKernelProxy {
+            inputs: vec![],
+            outputs: vec![output.addition_record()],
+            announcements: vec![output.announcement().unwrap()],
+            fee: NativeCurrencyAmount::zero(),
+            coinbase: None,
+            timestamp: Timestamp::now(),
+            mutator_set_hash: Digest::default(),
+            merge_bit: false,
+        }
+        .into_kernel()
+    };
+
+    let change = change_output(&mut account, &request, 70, amount::parse("2.5").unwrap());
+    assert_eq!(change.utxo().lock_script_hash(), account.key(KeyKind::Viewing, 4).lock_script_hash());
+    let kernel = kernel_of(&change);
+    let records = kernel.outputs.clone();
+    let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 71, "00", 0);
+    assert_eq!(incoming.len(), 1);
+    assert_eq!((incoming[0].key_kind, incoming[0].key_index), (KeyKind::Viewing, 4));
+    assert_eq!(incoming[0].own_build_height, Some(70));
+    assert_eq!(incoming[0].amount, "2.5");
+    assert_eq!(next.viewing, 5);
+
+    // Two sends, two keys: their announcements do not share a receiver identifier.
+    let other = change_output(&mut account, &SendRequest { change_viewing_index: Some(5), ..request.clone() }, 70, amount::parse("2.5").unwrap());
+    assert_ne!(change.announcement().unwrap().message[1], other.announcement().unwrap().message[1]);
+
+    let plain = change_output(&mut account, &SendRequest { change_viewing_index: None, ..request }, 70, amount::parse("2.5").unwrap());
+    assert_eq!(plain.utxo().lock_script_hash(), account.key(KeyKind::Generation, 0).lock_script_hash());
 }
 
 /// A symmetric key decodes as an address upstream. It is a secret, and

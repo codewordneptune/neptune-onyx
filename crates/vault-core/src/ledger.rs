@@ -33,6 +33,7 @@ use serde_json::json;
 use serde_json::Map;
 use serde_json::Value;
 
+use crate::account::KEY_LOOKAHEAD;
 use crate::chain;
 use crate::chain::Weighed;
 use crate::scan::NextKeyIndices;
@@ -219,6 +220,43 @@ pub fn watched_commitments(state: &WalletState) -> Vec<String> {
         .filter(|h| h.kind == "sent" && (h.status == "pending" || (own_send(h) && may_still_go(state, h))))
         .flat_map(outputs)
         .collect()
+}
+
+/// The private notes the app keeps the addresses given out and the names
+/// of addresses in, each by `kind:index`.
+const ADDRESSES_GIVEN: &str = "addressesGiven";
+const ADDRESS_LABELS: &str = "addressLabels";
+
+/// The viewing-address key the next send's change goes to. Whoever holds a
+/// viewing address reads every payment made to it, so the key is one no
+/// one can hold: past the newest used one, never the kind's main address,
+/// not given out or named, and not waiting for another send's change. It
+/// lies within the lookahead, so a restore finds the coin. When every free
+/// key waits for a send, the last of them is shared. None when no key in
+/// reach is free, or when this wallet's notes are not kept here and what
+/// was given out is unknown: the change then goes to the first generation
+/// key.
+pub fn change_key(state: &WalletState) -> Result<Option<u64>> {
+    if !state.migrated.contains("private") {
+        return Ok(None);
+    }
+    let next = next_key_indices(state)?.viewing;
+    let viewing = |key: &str| key.strip_prefix("viewing:").and_then(|index| index.parse::<u64>().ok());
+    let mut held: BTreeSet<u64> = BTreeSet::new();
+    if let Some(given) = state.private.get(ADDRESSES_GIVEN).and_then(Value::as_array) {
+        held.extend(given.iter().filter_map(Value::as_str).filter_map(viewing));
+    }
+    if let Some(labels) = state.private.get(ADDRESS_LABELS).and_then(Value::as_object) {
+        held.extend(labels.keys().filter_map(|key| viewing(key)));
+    }
+    let waiting: BTreeSet<u64> = state
+        .history
+        .values()
+        .filter(|h| own_send(h) && (h.status == "pending" || may_still_go(state, h)))
+        .filter_map(|h| h.extra.get("changeKey").and_then(Value::as_str).and_then(viewing))
+        .collect();
+    let free = || (next.max(1)..=next + KEY_LOOKAHEAD).filter(|index| !held.contains(index));
+    Ok(free().find(|index| !waiting.contains(index)).or_else(|| free().last()))
 }
 
 /// The height the wallet has scanned to, or 0 before its first scan.

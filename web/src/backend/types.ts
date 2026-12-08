@@ -134,6 +134,8 @@ export interface SendRequest {
   accept_lustration: boolean;
   /** The fee in nau, exactly as reviewed. When present the core sends it and the text is for the record. */
   fee_nau?: string;
+  /** The viewing-address key the change goes to, as the ledger's changeKey chose it. Absent: the first generation key. */
+  change_viewing_index?: number;
 }
 
 export interface InputPlan {
@@ -217,6 +219,7 @@ export type LedgerOp =
   | { op: 'finishFastRestore'; handover: number; lowest: number; now: number }
   | { op: 'resetForRescan'; height: number; fast: boolean }
   | { op: 'clearRestore' }
+  | { op: 'changeKey' }
   | { op: 'recordPending'; entry: HistoryRecord }
   | { op: 'discardPending'; txid: string }
   | { op: 'forgetSend'; txid: string }
@@ -250,6 +253,8 @@ export interface LedgerAnswers {
   finishFastRestore: null;
   resetForRescan: null;
   clearRestore: null;
+  /** The viewing-address key for the next send's change, or null: it then goes to the first generation key. */
+  changeKey: number | null;
   recordPending: null;
   discardPending: null;
   /** Whether the send was given up: false when it was no longer pending. */

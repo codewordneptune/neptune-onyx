@@ -157,6 +157,8 @@ export interface HistoryRecord {
   /** For a payment on its way in: which of this wallet's addresses it is paid to. */
   keyKind?: CoinKeyKind;
   keyIndex?: number;
+  /** For sends built here: the key the change goes to, as kind:index. Absent when it goes to the main address. */
+  changeKey?: string;
 }
 
 export interface HistoryPayment {
