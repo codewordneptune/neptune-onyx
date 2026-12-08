@@ -31,7 +31,7 @@ fn account() -> Account {
 fn announcement_flags_cover_every_key_up_to_the_lookahead() {
     let mut account = account();
     let flags = scan::announcement_flags(&mut account, &NextKeyIndices::default());
-    assert_eq!(flags.len(), 3 * (vault_core::account::KEY_LOOKAHEAD as usize + 1));
+    assert_eq!(flags.len(), KeyKind::ALL.len() * (vault_core::account::KEY_LOOKAHEAD as usize + 1));
     let json = serde_json::to_string(&flags).unwrap();
     assert!(json.starts_with("[{\"flag\":"), "{json}");
     assert!(json.contains("\"receiver_id\":"), "{json}");
@@ -121,7 +121,11 @@ fn kernel_paying(account: &mut Account, key_index: u64, coins: &str) -> (Transac
 /// A kernel whose output this seed built: sender randomness derived the way
 /// the wallet's own sends derive it, for `build_height`.
 fn kernel_paying_from_self(account: &mut Account, key_index: u64, coins: &str, build_height: u64) -> (TransactionKernelProxy, Digest) {
-    let key = account.key(KeyKind::Generation, key_index).clone();
+    kernel_paying_kind_from_self(account, KeyKind::Generation, key_index, coins, build_height)
+}
+
+fn kernel_paying_kind_from_self(account: &mut Account, kind: KeyKind, key_index: u64, coins: &str, build_height: u64) -> (TransactionKernelProxy, Digest) {
+    let key = account.key(kind, key_index).clone();
     let address = key.to_address();
     let amount = amount::parse(coins).unwrap();
     let utxo = Utxo::new_native_currency(address.lock_script_hash(), amount);
@@ -375,6 +379,43 @@ fn input_planning_picks_largest_first_and_reports_shortfall() {
 
 /// A send pays a list of recipients; the list's total is what the inputs
 /// must cover, and a request from before the list pays its one recipient.
+/// Another wallet of the same seed phrase sends its change to a symmetric
+/// key: the coin is found, counted as this seed's own, and its key can
+/// unlock it. A fast restore asks the node's index about these keys too.
+#[test]
+fn scan_finds_a_coin_on_a_symmetric_key() {
+    let mut account = account();
+    let (proxy, utxo_hash) = kernel_paying_kind_from_self(&mut account, KeyKind::Symmetric, 0, "3", 40);
+    let kernel = proxy.into_kernel();
+    let records = kernel.outputs.clone();
+    let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 41, "00", 0);
+    assert_eq!(incoming.len(), 1);
+    assert_eq!(incoming[0].hash, scan::coin_key(utxo_hash, 0));
+    assert_eq!((incoming[0].key_kind, incoming[0].key_index), (KeyKind::Symmetric, 0));
+    assert_eq!(incoming[0].own_build_height, Some(40));
+    assert_eq!(next.symmetric, 1);
+    let key = account.key(KeyKind::Symmetric, 0).clone();
+    assert_eq!(key.lock_script_hash(), incoming[0].recovery.utxo.lock_script_hash());
+
+    // One further out than the lookahead reaches is not looked for.
+    let far = vault_core::account::KEY_LOOKAHEAD + 1;
+    let (proxy, _) = kernel_paying_kind(&mut account, KeyKind::Symmetric, far, "1");
+    let kernel = proxy.into_kernel();
+    let records = kernel.outputs.clone();
+    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 1, "00", 0);
+    assert!(incoming.is_empty());
+
+    // The same coin while it is still in the mempool.
+    let (proxy, _) = kernel_paying_kind_from_self(&mut account, KeyKind::Symmetric, 0, "3", 500);
+    let pending = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), 500);
+    assert_eq!(pending.incoming.len(), 1);
+    assert!(pending.incoming[0].own);
+
+    // Key counters kept before symmetric keys were scanned for still read.
+    let old: NextKeyIndices = serde_json::from_str(r#"{"generation":3,"ec_hybrid":1,"viewing":0}"#).unwrap();
+    assert_eq!(old.symmetric, 0);
+}
+
 #[test]
 fn a_send_pays_a_list_of_recipients() {
     use vault_core::send::Payment;

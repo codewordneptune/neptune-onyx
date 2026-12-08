@@ -29,6 +29,13 @@ export interface Weighed {
 /** Address kinds the app offers; names match the Rust serde names. */
 export type KeyKind = 'generation' | 'ec_hybrid' | 'viewing';
 
+/**
+ * The kinds of key a coin can lie on: an address kind, or a symmetric key,
+ * which has no address. Other wallets of the same seed phrase send their
+ * change to one.
+ */
+export type CoinKeyKind = KeyKind | 'symmetric';
+
 /** A wallet on this device, as envelopeTwin compares a seed phrase with it: by its seed phrase's wrapping. */
 export interface TwinCandidate {
   id: string;
@@ -41,6 +48,8 @@ export interface NextKeyIndices {
   generation: number;
   ec_hybrid: number;
   viewing: number;
+  /** Absent until a symmetric key holds a coin. */
+  symmetric?: number;
 }
 
 export interface ScanResult {
@@ -53,7 +62,7 @@ export interface PendingIncoming {
   commitment: string;
   amount_nau: string;
   amount: string;
-  key_kind: KeyKind;
+  key_kind: CoinKeyKind;
   key_index: number;
   /** Created by a transaction built from this seed: not incoming. */
   own: boolean;
@@ -100,7 +109,7 @@ export interface StoredUtxo {
   own_build_height?: number | null;
   amount_nau: string;
   amount: string;
-  key_kind: KeyKind;
+  key_kind: CoinKeyKind;
   key_index: number;
   release_date_ms: number | null;
   confirmed_height: number;

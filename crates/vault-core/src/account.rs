@@ -20,8 +20,10 @@ use serde::Serialize;
 /// so that funds sent to a not-yet-shown address are still found.
 pub const KEY_LOOKAHEAD: u64 = 5;
 
-/// The address kinds the app offers. Symmetric keys are left out: they are
-/// secrets, not addresses.
+/// The kinds of key a wallet holds. The first three have addresses the app
+/// offers. A symmetric key has none: its "address" is the key itself, a
+/// secret that spends. Other wallets send their change to one, so coins on
+/// them are found and spent, and none is ever made here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KeyKind {
@@ -32,17 +34,21 @@ pub enum KeyKind {
     EcHybrid,
     /// Viewing address; whoever holds it can see its incoming payments.
     Viewing,
+    /// A secret key with no address to give out.
+    Symmetric,
 }
 
 impl KeyKind {
-    pub const ALL: [KeyKind; 3] = [KeyKind::Generation, KeyKind::EcHybrid, KeyKind::Viewing];
+    /// Every kind a coin of this wallet can lie on: what a scan tries.
+    pub const ALL: [KeyKind; 4] = [KeyKind::Generation, KeyKind::EcHybrid, KeyKind::Viewing, KeyKind::Symmetric];
 
-    /// Parse the serde name (`generation`, `ec_hybrid`, `viewing`).
+    /// Parse the serde name (`generation`, `ec_hybrid`, `viewing`, `symmetric`).
     pub fn parse(name: &str) -> Result<Self> {
         Ok(match name {
             "generation" => KeyKind::Generation,
             "ec_hybrid" => KeyKind::EcHybrid,
             "viewing" => KeyKind::Viewing,
+            "symmetric" => KeyKind::Symmetric,
             other => bail!("unknown key kind: {other}"),
         })
     }
@@ -52,6 +58,7 @@ impl KeyKind {
             KeyKind::Generation => 0,
             KeyKind::EcHybrid => 1,
             KeyKind::Viewing => 2,
+            KeyKind::Symmetric => 3,
         }
     }
 }
@@ -65,7 +72,7 @@ pub struct Account {
     entropy: WalletEntropy,
     network: Network,
     /// Derived keys per kind, indexed by derivation index.
-    keys: [Vec<SpendingKey>; 3],
+    keys: [Vec<SpendingKey>; 4],
 }
 
 /// Locking ends the worker that holds this object, which releases all of
@@ -125,6 +132,7 @@ impl Account {
             KeyKind::Viewing => {
                 SpendingKey::ViewingAddressKey(self.entropy.nth_viewing_address_key(index))
             }
+            KeyKind::Symmetric => SpendingKey::Symmetric(self.entropy.nth_symmetric_key(index)),
         }
     }
 
@@ -149,8 +157,11 @@ impl Account {
     }
 
     /// The receiving address of the nth key of `kind`, bech32m for the
-    /// account's network.
+    /// account's network. A symmetric key has none to give out.
     pub fn address(&mut self, kind: KeyKind, index: u64) -> Result<String> {
+        if kind == KeyKind::Symmetric {
+            bail!("a symmetric key is a secret and has no address");
+        }
         let network = self.network;
         self.key(kind, index).to_address().to_bech32m(network)
     }
@@ -174,7 +185,7 @@ impl Account {
 /// "receiving address" upstream, but it is a secret shared between two
 /// wallets, not something to type into a recipient field: whoever holds it
 /// can read and spend what is sent to it, and this app would keep it in
-/// clear among the contacts. This app offers no symmetric keys, and takes none.
+/// clear among the contacts. This app gives out no symmetric keys, and pays none.
 pub fn parse_recipient(encoded: &str, network: Network) -> Result<ReceivingAddress> {
     let address = ReceivingAddress::from_bech32m(encoded.trim(), network)
         .with_context(|| format!("not a valid {network} address"))?;
@@ -248,6 +259,15 @@ mod tests {
             phrase_problem(&words).unwrap(),
             "Word 7, \"abandom\", is not in the word list."
         );
+    }
+
+    #[test]
+    fn a_symmetric_key_is_held_but_has_no_address() {
+        let mut account = Account::from_phrase(&fixed_phrase(), Network::Main).unwrap();
+        assert!(matches!(account.key(KeyKind::Symmetric, 0), SpendingKey::Symmetric(_)));
+        assert!(account.address(KeyKind::Symmetric, 0).is_err());
+        let hash = account.key(KeyKind::Symmetric, 2).lock_script_hash();
+        assert_eq!(account.key_for_lock_script_hash(hash), Some((KeyKind::Symmetric, 2)));
     }
 
     #[test]

@@ -6,7 +6,7 @@
 // address is theirs. Keyed by the address's kind and number, which the
 // coins it receives carry too.
 
-import type { KeyKind, WalletChange, WalletCore } from '../backend/types';
+import type { CoinKeyKind, KeyKind, WalletChange, WalletCore } from '../backend/types';
 import type { EngineParts } from './engineParts';
 import { cleanText } from '../util/text';
 
@@ -18,8 +18,8 @@ export const ADDRESS_LABEL_MAX = 60;
 
 export type AddressLabels = Record<string, string>;
 
-/** The key of one address: its kind and its number. */
-export function addressKey(kind: KeyKind, index: number): string {
+/** The key of one address: its kind and its number. A symmetric key's is no address's (parseAddressKey). */
+export function addressKey(kind: CoinKeyKind, index: number): string {
   return `${kind}:${index}`;
 }
 
@@ -99,6 +99,6 @@ export function labelsFromFile(value: unknown): AddressLabels {
 /** The key of the address a coin was paid to, from the core's record of it. */
 export function coinAddressKey(stored: unknown): string | null {
   const s = stored as { key_kind?: unknown; key_index?: unknown } | null;
-  const kind = typeof s?.key_kind === 'string' ? (s.key_kind as KeyKind) : 'generation';
+  const kind = typeof s?.key_kind === 'string' ? (s.key_kind as CoinKeyKind) : 'generation';
   return typeof s?.key_index === 'number' ? addressKey(kind, s.key_index) : null;
 }

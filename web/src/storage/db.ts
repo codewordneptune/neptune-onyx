@@ -4,7 +4,7 @@
 // both networks can coexist. The wallet core's own types
 // (StoredUtxo, ScannedBlock, SendSummary) are stored as it produces them.
 
-import type { KeyKind, NextKeyIndices } from '../backend/types';
+import type { CoinKeyKind, NextKeyIndices } from '../backend/types';
 import type { FiatCurrency } from '../util/fiat';
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 
@@ -155,7 +155,7 @@ export interface HistoryRecord {
   /** For a pending send: a block had confirmed it, and that block was rolled back. It is never expired by time. */
   rolledBack?: boolean;
   /** For a payment on its way in: which of this wallet's addresses it is paid to. */
-  keyKind?: KeyKind;
+  keyKind?: CoinKeyKind;
   keyIndex?: number;
 }
 

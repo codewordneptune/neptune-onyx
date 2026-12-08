@@ -48,7 +48,7 @@ use crate::store::WalletChange;
 use crate::store::WalletState;
 
 /// The key counters of a wallet made or rescanned from scratch.
-pub const FRESH_KEY_INDICES: NextKeyIndices = NextKeyIndices { generation: 1, ec_hybrid: 0, viewing: 0 };
+pub const FRESH_KEY_INDICES: NextKeyIndices = NextKeyIndices { generation: 1, ec_hybrid: 0, viewing: 0, symmetric: 0 };
 
 /// How many recent blocks are kept to measure a reorganisation against.
 pub const KEEP_BLOCKS: u64 = 1000;
