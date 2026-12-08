@@ -648,7 +648,8 @@ lands, nothing is sent and the send says so. A screen wake lock is
 requested (`web/src/app/wakeLock.ts`), and asked for again each time the
 page returns. The same happens during a long scan or a fast restore, which
 also holds off the idle lock (`holdIdleLock`), though not the background
-lock. The Android app has no native wake lock yet.
+lock. Setup asks for it too, while a new seed phrase is shown or checked.
+The Android app has no native wake lock yet.
 
 ## 6. App shell
 
@@ -663,7 +664,10 @@ nothing goes out without the review. While a wallet is locked, every
 screen but `/privacy` shows the lock screen. Dialogs are `Sheet`
 (`web/src/components/Sheet.tsx`), never Mantine's `Modal` directly: a sheet
 adds a history entry, so Back (Android's or the browser's) closes it rather
-than the screen under it (`web/src/app/backCloses.ts`). On a phone-width
+than the screen under it (`web/src/app/backCloses.ts`). Setup's steps are
+not entries of their own, so past its first step setup keeps one such
+entry: Back goes one step back, and asks before a new seed phrase that was
+shown is discarded. On a phone-width
 screen a sheet rises from the bottom with a handle, and a swipe down closes
 it; one that is a step of a task names the step it returns to (`back`) in
 place of the cross. Closing the tab or the desktop window during a send
