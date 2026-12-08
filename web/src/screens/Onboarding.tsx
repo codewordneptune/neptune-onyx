@@ -30,6 +30,7 @@ import { MAX_BACKUP_BYTES, parseBackupFile, WrongPasswordError } from '../storag
 import { Spoken } from '../components/Spoken';
 import { PasswordField } from '../components/PasswordField';
 import { Sheet } from '../components/Sheet';
+import { useScreenWakeLock } from '../app/wakeLock';
 
 type Step = 'welcome' | 'existing' | 'show' | 'confirm' | 'password' | 'import' | 'file' | 'twin' | 'twinPassword';
 
@@ -90,6 +91,8 @@ export function Onboarding() {
     services.accounts.holdIdleLock(true, 'setup');
     return () => services.accounts.holdIdleLock(false, 'setup');
   }, [services, step]);
+  // The screen stays on meanwhile: one that goes dark counts as leaving the app.
+  useScreenWakeLock(step === 'show' || step === 'confirm');
   // The network the new wallet goes on. Without Developer networks it is
   // Mainnet, and nobody is asked. With it, setup asks, starting on Mainnet,
   // or on the network picked in the wallet menu when that one has no wallet
