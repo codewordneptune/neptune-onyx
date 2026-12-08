@@ -4,8 +4,12 @@
 // with the sheets open. Back pops it, and every sheet whose mark is gone
 // closes. A sheet closed any other way (its cross, Escape, a choice in it)
 // takes its entry back out, unless a navigation from it replaced the entry.
+//
+// A screen whose steps are not entries of their own (setup) takes Back the
+// same way: one entry while it is past its first step, put on again after
+// each Back, which goes one step back.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const KEY = 'vaultSheets';
 
@@ -86,23 +90,24 @@ function startSheets(): ReturnType<typeof sheetHistory> {
 }
 
 /**
- * While `opened`, Back calls `onClose` instead of leaving the screen. The
+ * An entry for as long as `opened`, and `onBack` when Back takes it. The
  * entry comes off a moment after closing, so a sheet that closes and opens
- * again at once (React's double run in development included) keeps it.
+ * again at once (React's double run in development included) keeps it. A
+ * new `turn` puts another entry on, in place of one that Back took.
  */
-export function useBackCloses(opened: boolean, onClose: () => void): void {
-  const close = useRef(onClose);
-  close.current = onClose;
-  const entry = useRef<{ id: number; leaving: ReturnType<typeof setTimeout> | null } | null>(null);
-  useEffect(() => {
+function useBackEntry(effect: typeof useEffect, opened: boolean, onBack: () => void, turn: number): void {
+  const back = useRef(onBack);
+  back.current = onBack;
+  const entry = useRef<{ id: number; turn: number; leaving: ReturnType<typeof setTimeout> | null } | null>(null);
+  effect(() => {
     if (!opened || !shared) return;
     const sheets = shared;
     const kept = entry.current;
-    if (kept?.leaving != null) {
+    if (kept?.leaving != null && kept.turn === turn) {
       clearTimeout(kept.leaving);
       kept.leaving = null;
     } else {
-      entry.current = { id: sheets.open(() => close.current()), leaving: null };
+      entry.current = { id: sheets.open(() => back.current()), turn, leaving: null };
     }
     const mine = entry.current!;
     return () => {
@@ -111,5 +116,29 @@ export function useBackCloses(opened: boolean, onClose: () => void): void {
         sheets.release(mine.id);
       }, 0);
     };
-  }, [opened]);
+  }, [opened, turn]);
+}
+
+/** While `opened`, Back calls `onClose` instead of leaving the screen. */
+export function useBackCloses(opened: boolean, onClose: () => void): void {
+  useBackEntry(useEffect, opened, onClose, 0);
+}
+
+/**
+ * While `active`, every Back calls `onBack` instead of leaving the screen.
+ * A Back may open a sheet (a question before something is discarded): the
+ * screen's entry goes on first, in a layout effect, so the sheet's lies on
+ * top of it and the next Back closes the sheet.
+ */
+export function useBackSteps(active: boolean, onBack: () => void): void {
+  const [taken, setTaken] = useState(0);
+  useBackEntry(
+    useLayoutEffect,
+    active,
+    () => {
+      onBack();
+      setTaken((n) => n + 1);
+    },
+    taken,
+  );
 }

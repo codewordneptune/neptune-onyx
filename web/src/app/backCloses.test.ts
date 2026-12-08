@@ -83,6 +83,20 @@ describe('Back and sheets', () => {
     expect(history.at).toBe(0);
   });
 
+  it('takes every Back of a screen with steps, its entry put on again after each', () => {
+    const { history, sheets } = setup();
+    let backs = 0;
+    const first = sheets.open(() => (backs += 1));
+    history.go(-1);
+    const second = sheets.open(() => (backs += 1));
+    sheets.release(first);
+    expect(history.at).toBe(1);
+    history.go(-1);
+    expect(backs).toBe(2);
+    sheets.release(second);
+    expect(history.at).toBe(0);
+  });
+
   it('leaves an entry a navigation from the sheet replaced', () => {
     const { history, sheets } = setup();
     const id = sheets.open(() => undefined);
