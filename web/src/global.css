@@ -3381,7 +3381,8 @@ html {
   position: absolute;
   inset: calc((28px - var(--v-tap)) / 2) -4px;
 }
-.vault-filter-chip[aria-pressed='true'] {
+.vault-filter-chip[aria-pressed='true'],
+.vault-filter-chip[data-on] {
   background: var(--v-accent-soft);
   color: var(--v-accent-text);
   font-weight: 600;
@@ -3406,6 +3407,26 @@ html {
 }
 .vault-filter-chip-clear > svg {
   flex: none;
+}
+/* The chip that opens the list of months and years: its text is what is
+   chosen, and it is lit while History is narrowed to one. */
+.vault-filter-chip-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+.vault-filter-chip-menu > svg {
+  flex: none;
+}
+/* The list scrolls once it is taller than it may be (PERIOD_MENU_MAX in Home.tsx). */
+.vault-period-menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.vault-menu-count {
+  font-size: var(--v-fs-xs);
+  color: var(--v-muted);
 }
 /* An empty History as a wallet starts: a drawing in the accent, what
    happens next, and the way to begin. */
@@ -4926,6 +4947,7 @@ html {
     background: HighlightText;
   }
   .vault-filter-chip[aria-pressed='true'],
+  .vault-filter-chip[data-on],
   .vault-theme-tile:has(input:checked) .vault-theme-preview,
   .vault-choice-option[data-combobox-selected],
   .mantine-Select-option[data-combobox-selected] {
