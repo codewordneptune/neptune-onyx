@@ -160,6 +160,21 @@ pub struct ScanState {
     /// When the wallet was last rebuilt through the coin index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restored_at: Option<u64>,
+    /// Set by a rescan asked to look further along the keys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look_ahead: Option<LookAhead>,
+}
+
+/// A rescan's longer reach along the keys. It lasts until the rescan has
+/// caught up with the chain, and the ordinary reach takes over from there.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LookAhead {
+    /// How many keys of each kind past the next unused one the scan tries.
+    pub keys: u64,
+    /// The chain's height when the rescan's first pass began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<u64>,
 }
 
 /// A coin, with the bookkeeping the wallet keeps about it.

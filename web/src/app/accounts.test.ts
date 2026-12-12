@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { confirmsSends, openVaultDb, type VaultDb } from '../storage/db';
 import type { HistoryRecord, SeedEnvelope } from '../storage/db';
 import { openSeed, openSeedKeepingKey, openSeedWithSecretKeepingKey, sealSeedUnlock, seedUnlockMatches, WrongPasswordError, WrongPhraseError } from '../storage/envelope';
-import type { TwinCandidate, WalletCore } from '../backend/types';
-import { CHAIN_PARTS } from '../backend/types';
+import type { ScanSettings, TwinCandidate, WalletCore } from '../backend/types';
+import { CHAIN_PARTS, DEEP_SCAN_LOOKAHEAD } from '../backend/types';
 import { chainView, testEngine } from '../backend/engineForTests';
 import { AccountService, AlreadyHereError, clashingName, DEFAULT_LOCK_MS, lockTimeoutOf, nextWalletName, NoSeedUnlockError, UnlockCancelledError, WalletNameTakenError } from './accounts';
 import type { PasskeyProvider } from './passkey';
@@ -947,6 +947,14 @@ describe('account service', () => {
       expect(await view.get('syncState', record.id)).toBeUndefined();
       expect(await view.getAllFromIndex('history')).toEqual([]);
       expect(await view.getAllFromIndex('blocks')).toEqual([]);
+
+      // Asked to look for payments on more addresses, the engine keeps how far; a rescan that does not ask drops it.
+      const scan = async () => ((await vault.store.storeRead(record.id, 'scan')) as ScanSettings[])[0];
+      expect((await scan()).lookAhead).toBeUndefined();
+      await service.rescanFrom(record.id, 44, false, true);
+      expect((await scan()).lookAhead).toEqual({ keys: DEEP_SCAN_LOOKAHEAD });
+      await service.rescanFrom(record.id, 44);
+      expect((await scan()).lookAhead).toBeUndefined();
     } finally {
       vault.close();
     }

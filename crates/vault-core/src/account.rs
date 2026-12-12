@@ -16,9 +16,20 @@ use rand::RngExt;
 use serde::Deserialize;
 use serde::Serialize;
 
-/// How many keys of each kind beyond the highest used index are scanned for,
-/// so that funds sent to a not-yet-shown address are still found.
+/// How many keys of each kind beyond the highest used index the wallet
+/// gives out as addresses or sends its change to. Well inside
+/// `SCAN_LOOKAHEAD`, so a scan reaches what the wallet itself placed with
+/// room to spare.
 pub const KEY_LOOKAHEAD: u64 = 5;
+
+/// How many keys of each kind beyond the highest used index a scan looks
+/// for coins on. Further than `KEY_LOOKAHEAD`: another wallet on the same
+/// seed can leave a run of keys unused, and the coins past it are still
+/// found.
+pub const SCAN_LOOKAHEAD: u64 = 20;
+
+/// How far a rescan looks when asked to look further (see `LookAhead`).
+pub const DEEP_SCAN_LOOKAHEAD: u64 = 100;
 
 /// The kinds of key a wallet holds. The first three have addresses the app
 /// offers. A symmetric key has none: its "address" is the key itself, a

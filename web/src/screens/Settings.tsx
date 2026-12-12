@@ -57,6 +57,7 @@ import { CLIPBOARD_RISK, FAST_SCAN, INSTALL_BENEFITS, MONTH_WHY, NOT_DURING_SEND
 import { FIAT_CURRENCIES, FIAT_LABELS, formatFiat, isFiatCurrency } from '../util/fiat';
 import { useQuote } from '../app/price';
 import { NETWORK_LABELS } from '../util/network';
+import { DEEP_SCAN_LOOKAHEAD, SCAN_LOOKAHEAD } from '../backend/types';
 import { formatDate, formatTime, timeAgo } from '../util/time';
 import { showInt } from '../util/format';
 
@@ -1677,6 +1678,7 @@ function RescanCard() {
   const [lookup, setLookup] = useState<StartLookup>('idle');
   const [started, setStarted] = useState(false);
   const [fast, setFast] = useState(true);
+  const [deep, setDeep] = useState(false);
   // Each press of Rescan is an attempt, and closing the sheet ends it: a
   // node that answers after Cancel starts nothing.
   const attempt = useRef(0);
@@ -1736,7 +1738,7 @@ function RescanCard() {
         setStartError(`The chain is only at block ${showBlock(tip)}; enter that or a lower block.`);
         return;
       }
-      await rescanFrom(fast ? 0 : Number(height) || 0, fast);
+      await rescanFrom(fast ? 0 : Number(height) || 0, fast, deep);
       setOpen(false);
       setStarted(true);
     } catch (e) {
@@ -1760,6 +1762,7 @@ function RescanCard() {
             setStartError(null);
             setRescanError(null);
             setStarted(false);
+            setDeep(false);
             setOpen(true);
           }}
         >
@@ -1802,6 +1805,12 @@ function RescanCard() {
               />
             </>
           )}
+          <Checkbox
+            label="Look for payments on more addresses"
+            description={`For a seed phrase also used in another wallet, such as neptune-core, when this wallet shows less than that one. Looks ${DEEP_SCAN_LOOKAHEAD} addresses past the newest one in use, instead of ${SCAN_LOOKAHEAD}.${fast ? ' The node is asked about each of them.' : ''}`}
+            checked={deep}
+            onChange={(e) => setDeep(e.currentTarget.checked)}
+          />
           <Group grow>
             <Button variant="default" onClick={close}>
               Cancel

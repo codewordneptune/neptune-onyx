@@ -420,7 +420,7 @@ impl Vault {
     pub fn announcement_flags(&self, next_key_indices: Value) -> Result<String> {
         let next_key_indices = from_value("next key indices", next_key_indices)?;
         self.with(|account| {
-            let flags = scan::announcement_flags(account, &next_key_indices);
+            let flags = scan::announcement_flags(account, &next_key_indices, account::SCAN_LOOKAHEAD);
             serde_json::to_string(&flags).map_err(encoding)
         })
     }
@@ -452,7 +452,7 @@ impl Vault {
         let next_key_indices = from_value("next key indices", next_key_indices)?;
         self.with(|account| {
             let result =
-                scan::scan_blocks(account, blocks, unspent, next_key_indices, &expectation)?;
+                scan::scan_blocks(account, blocks, unspent, next_key_indices, account::SCAN_LOOKAHEAD, &expectation)?;
             to_value(&result)
         })
     }
@@ -481,7 +481,7 @@ impl Vault {
         let next_key_indices = from_value("next key indices", next_key_indices)?;
         self.with(|account| {
             let result =
-                scan::scan_mempool_kernel(account, &kernel, &unspent, next_key_indices, tip_height);
+                scan::scan_mempool_kernel(account, &kernel, &unspent, next_key_indices, account::SCAN_LOOKAHEAD, tip_height);
             to_value(&result)
         })
     }

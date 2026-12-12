@@ -54,7 +54,7 @@ fn block(height: u64, incoming: Vec<StoredUtxo>, spent: &[&str], seen: &[&str]) 
 
 fn wallet() -> WalletState {
     WalletState {
-        scan: Some(ScanState { birthday_height: 100, next_key_indices: FRESH_KEY_INDICES, restore: None, restored_at: None }),
+        scan: Some(ScanState { birthday_height: 100, next_key_indices: FRESH_KEY_INDICES, restore: None, restored_at: None, look_ahead: None }),
         ..Default::default()
     }
 }
@@ -267,11 +267,60 @@ fn a_fast_restore_hands_over_below_the_tip_and_a_rescan_starts_from_nothing() {
     assert_eq!(state.sync.as_ref().unwrap().synced_height, 990);
 
     state.contacts.insert("k".into(), serde_json::from_value(json!({ "id": "k", "name": "Al", "address": "x" })).unwrap());
-    run(&mut state, |s| reset_for_rescan(s, 250, true).unwrap());
+    run(&mut state, |s| reset_for_rescan(s, 250, true, false).unwrap());
     assert!(state.utxos.is_empty() && state.history.is_empty() && state.sync.is_none());
     assert_eq!(state.contacts.len(), 1, "what a person made stays");
     let scan = state.scan.unwrap();
     assert_eq!((scan.birthday_height, scan.next_key_indices, scan.restore.as_deref()), (250, FRESH_KEY_INDICES, Some("fast")));
+    assert_eq!(scan.look_ahead, None);
+}
+
+/// A rescan asked to look further does so until it has caught up with the
+/// chain as its first pass saw it, through the fast restore that may come
+/// first and through a pass that was cut short. After that, and after any
+/// later rescan that does not ask, the wallet looks as far as every other.
+#[test]
+fn a_rescan_told_to_look_further_does_so_until_it_has_caught_up() {
+    let reach = |state: &WalletState| scan_lookahead(state).unwrap();
+    let until = |state: &WalletState| state.scan.as_ref().unwrap().look_ahead.as_ref().map(|ahead| ahead.until);
+    let mut state = wallet();
+    assert_eq!(reach(&state), SCAN_LOOKAHEAD);
+
+    run(&mut state, |s| reset_for_rescan(s, 250, true, true).unwrap());
+    assert_eq!((reach(&state), until(&state)), (DEEP_SCAN_LOOKAHEAD, Some(None)));
+    // The fast restore's blocks, then its handover a little below the tip.
+    persist(&mut state, &[block(300, vec![coin("a", 5, 300)], &[], &[])]);
+    run(&mut state, |s| finish_fast_restore(s, W, 990, 300, 42).unwrap());
+    assert_eq!((reach(&state), until(&state)), (DEEP_SCAN_LOOKAHEAD, Some(None)));
+
+    // The first pass sees the tip at 1,000 and is cut short at 995.
+    run(&mut state, |s| start_pass(s, 1000, None).unwrap());
+    assert_eq!((reach(&state), until(&state)), (DEEP_SCAN_LOOKAHEAD, Some(Some(1000))));
+    persist(&mut state, &[block(995, vec![], &[], &[])]);
+    run(&mut state, |s| start_pass(s, 1003, None).unwrap());
+    assert_eq!((reach(&state), until(&state)), (DEEP_SCAN_LOOKAHEAD, Some(Some(1000))), "a later tip does not move the end");
+
+    // Caught up: the pass that begins there looks as far as usual.
+    persist(&mut state, &[block(1000, vec![], &[], &[])]);
+    assert_eq!(reach(&state), DEEP_SCAN_LOOKAHEAD);
+    run(&mut state, |s| start_pass(s, 1003, None).unwrap());
+    assert_eq!((reach(&state), until(&state)), (SCAN_LOOKAHEAD, None));
+    assert!(start_pass(&state, 1003, None).unwrap().changes.is_empty());
+
+    run(&mut state, |s| reset_for_rescan(s, 250, false, true).unwrap());
+    assert_eq!(reach(&state), DEEP_SCAN_LOOKAHEAD);
+    run(&mut state, |s| reset_for_rescan(s, 250, false, false).unwrap());
+    assert_eq!((reach(&state), until(&state)), (SCAN_LOOKAHEAD, None));
+}
+
+/// A reach read from the disk is held to what a rescan can ask for.
+#[test]
+fn a_stored_reach_stays_within_bounds() {
+    let mut state = wallet();
+    state.scan.as_mut().unwrap().look_ahead = Some(LookAhead { keys: u64::MAX, until: None });
+    assert_eq!(scan_lookahead(&state).unwrap(), DEEP_SCAN_LOOKAHEAD);
+    state.scan.as_mut().unwrap().look_ahead = Some(LookAhead { keys: 0, until: None });
+    assert_eq!(scan_lookahead(&state).unwrap(), SCAN_LOOKAHEAD);
 }
 
 #[test]
@@ -284,7 +333,7 @@ fn a_rescan_keeps_this_device_s_unsettled_sends_and_holds_their_coins_again() {
     run(&mut state, |s| record_outgoing(s, outgoing("m1", &["c"])));
     persist(&mut state, &[block(121, vec![], &[], &[])]);
 
-    run(&mut state, |s| reset_for_rescan(s, 100, false).unwrap());
+    run(&mut state, |s| reset_for_rescan(s, 100, false, false).unwrap());
     assert!(state.utxos.is_empty() && state.sync.is_none());
     let kept: Vec<&str> = state.history.keys().map(String::as_str).collect();
     assert_eq!(kept, ["w:sent:tx1", "w:sent:tx2"], "the pending send and the one given up on stay; what the chain or the mempool wrote goes");

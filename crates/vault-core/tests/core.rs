@@ -16,6 +16,9 @@ use neptune_wallet::utxo_notification::UtxoNotificationPayload;
 use num_traits::Zero;
 use vault_core::account::Account;
 use vault_core::account::KeyKind;
+use vault_core::account::DEEP_SCAN_LOOKAHEAD;
+use vault_core::account::KEY_LOOKAHEAD;
+use vault_core::account::SCAN_LOOKAHEAD;
 use vault_core::scan::NextKeyIndices;
 use vault_core::amount;
 use vault_core::scan;
@@ -30,13 +33,39 @@ fn account() -> Account {
 #[test]
 fn announcement_flags_cover_every_key_up_to_the_lookahead() {
     let mut account = account();
-    let flags = scan::announcement_flags(&mut account, &NextKeyIndices::default());
-    assert_eq!(flags.len(), KeyKind::ALL.len() * (vault_core::account::KEY_LOOKAHEAD as usize + 1));
+    let flags = scan::announcement_flags(&mut account, &NextKeyIndices::default(), SCAN_LOOKAHEAD);
+    assert_eq!(flags.len(), KeyKind::ALL.len() * (SCAN_LOOKAHEAD as usize + 1));
     let json = serde_json::to_string(&flags).unwrap();
     assert!(json.starts_with("[{\"flag\":"), "{json}");
     assert!(json.contains("\"receiver_id\":"), "{json}");
     let ids: std::collections::HashSet<u64> = flags.iter().map(|f| f.receiver_id.value()).collect();
     assert_eq!(ids.len(), flags.len(), "every key has its own identifier");
+
+    let deep = scan::announcement_flags(&mut account, &NextKeyIndices::default(), DEEP_SCAN_LOOKAHEAD);
+    assert_eq!(deep.len(), KeyKind::ALL.len() * (DEEP_SCAN_LOOKAHEAD as usize + 1));
+}
+
+/// Another wallet on the same seed can leave a run of keys unused. A coin
+/// past the run is found as far as the scan looks, which is further than
+/// this wallet gives out addresses, and a rescan can be told to look
+/// further still.
+#[test]
+fn scan_finds_a_coin_past_a_run_of_unused_keys() {
+    assert!(KEY_LOOKAHEAD < SCAN_LOOKAHEAD && SCAN_LOOKAHEAD < DEEP_SCAN_LOOKAHEAD);
+    for kind in KeyKind::ALL {
+        let mut account = account();
+        let found = |account: &mut Account, index: u64, lookahead: u64| {
+            let (proxy, _) = kernel_paying_kind(account, kind, index, "1");
+            let kernel = proxy.into_kernel();
+            let records = kernel.outputs.clone();
+            let (incoming, _, next) = scan::scan_kernel(account, &kernel, &records, 0, &[], NextKeyIndices::default(), lookahead, 1, "00", 0);
+            (incoming.len(), next.get(kind))
+        };
+        assert_eq!(found(&mut account, SCAN_LOOKAHEAD, SCAN_LOOKAHEAD), (1, SCAN_LOOKAHEAD + 1), "{kind:?}");
+        assert_eq!(found(&mut account, SCAN_LOOKAHEAD + 1, SCAN_LOOKAHEAD), (0, 0), "{kind:?}");
+        assert_eq!(found(&mut account, DEEP_SCAN_LOOKAHEAD, DEEP_SCAN_LOOKAHEAD), (1, DEEP_SCAN_LOOKAHEAD + 1), "{kind:?}");
+        assert_eq!(found(&mut account, DEEP_SCAN_LOOKAHEAD + 1, DEEP_SCAN_LOOKAHEAD), (0, 0), "{kind:?}");
+    }
 }
 
 #[test]
@@ -95,9 +124,9 @@ fn a_coin_no_valid_transaction_can_carry_is_not_taken() {
     for coins in [vec![coin(i128::MIN)], vec![coin(-1)], vec![coin(max + 1)], vec![coin(max), coin(1)]] {
         let (proxy, _) = kernel_announcing(&mut account, KeyKind::Generation, 1, coins.clone());
         let kernel = proxy.into_kernel();
-        let pending = scan::scan_mempool_kernel(&mut account, &kernel, &[], NextKeyIndices::default(), 0);
+        let pending = scan::scan_mempool_kernel(&mut account, &kernel, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 0);
         assert!(pending.incoming.is_empty(), "{coins:?}");
-        let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &kernel.outputs.clone(), 0, &[], NextKeyIndices::default(), 1, "00", 0);
+        let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &kernel.outputs.clone(), 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 1, "00", 0);
         assert!(incoming.is_empty(), "{coins:?}");
         assert_eq!(next, NextKeyIndices::default(), "{coins:?}: a coin not taken uses no key");
     }
@@ -106,7 +135,7 @@ fn a_coin_no_valid_transaction_can_carry_is_not_taken() {
     for coins in [vec![coin(max)], vec![coin(max - 1), coin(1)]] {
         let (proxy, _) = kernel_announcing(&mut account, KeyKind::Generation, 1, coins.clone());
         let kernel = proxy.into_kernel();
-        let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &kernel.outputs.clone(), 0, &[], NextKeyIndices::default(), 1, "00", 0);
+        let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &kernel.outputs.clone(), 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 1, "00", 0);
         assert_eq!(incoming.len(), 1, "{coins:?}");
         assert_eq!(incoming[0].amount_nau, max.to_string());
     }
@@ -194,6 +223,7 @@ fn scan_finds_announced_utxo_then_its_spend() {
         1000,
         &[],
         NextKeyIndices::default(),
+        SCAN_LOOKAHEAD,
         7,
         "00",
         1234,
@@ -228,7 +258,7 @@ fn scan_finds_announced_utxo_then_its_spend() {
     }
     .into_kernel();
     let (incoming2, spent2, _) =
-        scan::scan_kernel(&mut account, &spend_kernel, &[], 2000, &incoming, next_key, 8, "01", 1235);
+        scan::scan_kernel(&mut account, &spend_kernel, &[], 2000, &incoming, next_key, SCAN_LOOKAHEAD, 8, "01", 1235);
     assert!(incoming2.is_empty());
     assert_eq!(spent2, vec![scan::coin_key(utxo_hash, 1000)]);
 }
@@ -245,9 +275,9 @@ fn equal_payments_to_one_address_are_separate_coins() {
     // Different blocks.
     let k1 = first.clone().into_kernel();
     let (in1, _, next) =
-        scan::scan_kernel(&mut account, &k1, &k1.outputs.clone(), 500, &[], NextKeyIndices::default(), 7, "00", 1);
+        scan::scan_kernel(&mut account, &k1, &k1.outputs.clone(), 500, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 7, "00", 1);
     let k2 = second.clone().into_kernel();
-    let (in2, _, _) = scan::scan_kernel(&mut account, &k2, &k2.outputs.clone(), 900, &in1, next, 9, "01", 2);
+    let (in2, _, _) = scan::scan_kernel(&mut account, &k2, &k2.outputs.clone(), 900, &in1, next, SCAN_LOOKAHEAD, 9, "01", 2);
     assert_eq!(in1.len(), 1);
     assert_eq!(in2.len(), 1);
     assert_eq!(in1[0].hash, scan::coin_key(utxo_hash, 500));
@@ -261,7 +291,7 @@ fn equal_payments_to_one_address_are_separate_coins() {
     both.announcements.extend(second.announcements);
     let kb = both.into_kernel();
     let (inb, _, _) =
-        scan::scan_kernel(&mut account, &kb, &kb.outputs.clone(), 40, &[], NextKeyIndices::default(), 3, "02", 3);
+        scan::scan_kernel(&mut account, &kb, &kb.outputs.clone(), 40, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 3, "02", 3);
     let keys: Vec<&str> = inb.iter().map(|u| u.hash.as_str()).collect();
     assert_eq!(keys, vec![scan::coin_key(utxo_hash, 40), scan::coin_key(utxo_hash, 41)]);
 
@@ -278,7 +308,7 @@ fn equal_payments_to_one_address_are_separate_coins() {
         merge_bit: false,
     }
     .into_kernel();
-    let (_, spent, _) = scan::scan_kernel(&mut account, &spend, &[], 50, &inb, NextKeyIndices::default(), 4, "03", 4);
+    let (_, spent, _) = scan::scan_kernel(&mut account, &spend, &[], 50, &inb, NextKeyIndices::default(), SCAN_LOOKAHEAD, 4, "03", 4);
     assert_eq!(spent, vec![scan::coin_key(utxo_hash, 41)]);
 }
 
@@ -290,7 +320,7 @@ fn scan_ignores_announcements_for_other_wallets() {
     let kernel = proxy.into_kernel();
     let records = kernel.outputs.clone();
     let (incoming, _, next) =
-        scan::scan_kernel(&mut ours, &kernel, &records, 0, &[], NextKeyIndices::default(), 1, "00", 0);
+        scan::scan_kernel(&mut ours, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 1, "00", 0);
     assert!(incoming.is_empty());
     assert_eq!(next, NextKeyIndices::default());
 }
@@ -303,7 +333,7 @@ fn scan_finds_payments_to_ec_hybrid_and_viewing_addresses() {
         let kernel = proxy.into_kernel();
         let records = kernel.outputs.clone();
         let (incoming, _, next) =
-            scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 1, "00", 0);
+            scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 1, "00", 0);
         assert_eq!(incoming.len(), 1, "{kind:?}");
         assert_eq!(incoming[0].hash, scan::coin_key(utxo_hash, 0));
         assert_eq!(incoming[0].key_kind, kind);
@@ -328,6 +358,7 @@ fn input_planning_picks_largest_first_and_reports_shortfall() {
             100 * i as u64,
             &[],
             NextKeyIndices::default(),
+            SCAN_LOOKAHEAD,
             i as u64,
             "00",
             0,
@@ -388,7 +419,7 @@ fn scan_finds_a_coin_on_a_symmetric_key() {
     let (proxy, utxo_hash) = kernel_paying_kind_from_self(&mut account, KeyKind::Symmetric, 0, "3", 40);
     let kernel = proxy.into_kernel();
     let records = kernel.outputs.clone();
-    let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 41, "00", 0);
+    let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 41, "00", 0);
     assert_eq!(incoming.len(), 1);
     assert_eq!(incoming[0].hash, scan::coin_key(utxo_hash, 0));
     assert_eq!((incoming[0].key_kind, incoming[0].key_index), (KeyKind::Symmetric, 0));
@@ -398,16 +429,16 @@ fn scan_finds_a_coin_on_a_symmetric_key() {
     assert_eq!(key.lock_script_hash(), incoming[0].recovery.utxo.lock_script_hash());
 
     // One further out than the lookahead reaches is not looked for.
-    let far = vault_core::account::KEY_LOOKAHEAD + 1;
+    let far = SCAN_LOOKAHEAD + 1;
     let (proxy, _) = kernel_paying_kind(&mut account, KeyKind::Symmetric, far, "1");
     let kernel = proxy.into_kernel();
     let records = kernel.outputs.clone();
-    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 1, "00", 0);
+    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 1, "00", 0);
     assert!(incoming.is_empty());
 
     // The same coin while it is still in the mempool.
     let (proxy, _) = kernel_paying_kind_from_self(&mut account, KeyKind::Symmetric, 0, "3", 500);
-    let pending = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), 500);
+    let pending = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 500);
     assert_eq!(pending.incoming.len(), 1);
     assert!(pending.incoming[0].own);
 
@@ -447,7 +478,7 @@ fn a_send_pays_a_list_of_recipients() {
         let (proxy, _) = kernel_paying(&mut account, 0, coins);
         let kernel = proxy.into_kernel();
         let records = kernel.outputs.clone();
-        let (mut incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 100 * i as u64, &[], NextKeyIndices::default(), i as u64, "00", 0);
+        let (mut incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 100 * i as u64, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, i as u64, "00", 0);
         unspent.append(&mut incoming);
     }
     let plan = plan_inputs(&unspent, &request, 0).unwrap();
@@ -504,7 +535,7 @@ fn change_goes_to_the_viewing_key_the_request_names() {
     assert_eq!(change.utxo().lock_script_hash(), account.key(KeyKind::Viewing, 4).lock_script_hash());
     let kernel = kernel_of(&change);
     let records = kernel.outputs.clone();
-    let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 71, "00", 0);
+    let (incoming, _, next) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 71, "00", 0);
     assert_eq!(incoming.len(), 1);
     assert_eq!((incoming[0].key_kind, incoming[0].key_index), (KeyKind::Viewing, 4));
     assert_eq!(incoming[0].own_build_height, Some(70));
@@ -543,7 +574,7 @@ fn mempool_kernel_reports_an_output_for_this_wallet() {
     let mut account = account();
     let (proxy, _) = kernel_paying(&mut account, 2, "3.5");
     let kernel = proxy.into_kernel();
-    let scan = scan::scan_mempool_kernel(&mut account, &kernel, &[], NextKeyIndices::default(), 0);
+    let scan = scan::scan_mempool_kernel(&mut account, &kernel, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 0);
     assert_eq!(scan.incoming.len(), 1);
     assert_eq!(scan.incoming[0].amount, "3.5");
     assert_eq!(scan.incoming[0].key_kind, KeyKind::Generation);
@@ -554,7 +585,7 @@ fn mempool_kernel_reports_an_output_for_this_wallet() {
 
     // Not for us: a kernel paying a different wallet.
     let (proxy, _) = kernel_paying(&mut other, 0, "1");
-    let scan = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), 0);
+    let scan = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 0);
     assert!(scan.incoming.is_empty());
 }
 
@@ -565,7 +596,7 @@ fn own_outputs_are_recognised_by_their_sender_randomness() {
     let (proxy, _) = kernel_paying_from_self(&mut account, 1, "2", 120);
     let kernel = proxy.into_kernel();
     let records = kernel.outputs.clone();
-    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 123, "00", 0);
+    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 123, "00", 0);
     assert_eq!(incoming.len(), 1);
     assert_eq!(incoming[0].own_build_height, Some(120));
 
@@ -573,15 +604,15 @@ fn own_outputs_are_recognised_by_their_sender_randomness() {
     let (proxy, _) = kernel_paying(&mut account, 1, "2");
     let kernel = proxy.into_kernel();
     let records = kernel.outputs.clone();
-    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), 123, "00", 0);
+    let (incoming, _, _) = scan::scan_kernel(&mut account, &kernel, &records, 0, &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 123, "00", 0);
     assert_eq!(incoming[0].own_build_height, None);
 
     // The same in the mempool, against the current tip.
     let (proxy, _) = kernel_paying_from_self(&mut account, 1, "2", 500);
-    let scan = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), 500);
+    let scan = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 500);
     assert!(scan.incoming[0].own);
     let (proxy, _) = kernel_paying(&mut account, 1, "2");
-    let scan = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), 500);
+    let scan = scan::scan_mempool_kernel(&mut account, &proxy.into_kernel(), &[], NextKeyIndices::default(), SCAN_LOOKAHEAD, 500);
     assert!(!scan.incoming[0].own);
 }
 

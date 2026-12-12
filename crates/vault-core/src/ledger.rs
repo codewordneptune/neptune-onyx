@@ -33,7 +33,9 @@ use serde_json::json;
 use serde_json::Map;
 use serde_json::Value;
 
+use crate::account::DEEP_SCAN_LOOKAHEAD;
 use crate::account::KEY_LOOKAHEAD;
+use crate::account::SCAN_LOOKAHEAD;
 use crate::chain;
 use crate::chain::Weighed;
 use crate::scan::NextKeyIndices;
@@ -41,6 +43,7 @@ use crate::scan::ScannedBlock;
 use crate::scan::StoredUtxo;
 use crate::store::Block;
 use crate::store::HistoryEntry;
+use crate::store::LookAhead;
 use crate::store::Model;
 use crate::store::ScanState;
 use crate::store::SyncState;
@@ -268,6 +271,12 @@ pub fn next_key_indices(state: &WalletState) -> Result<NextKeyIndices> {
     Ok(scan_of(state)?.next_key_indices)
 }
 
+/// How many keys of each kind past the next unused one this wallet's scan
+/// tries: further than usual while a rescan asked to look further runs.
+pub fn scan_lookahead(state: &WalletState) -> Result<u64> {
+    Ok(scan_of(state)?.look_ahead.map_or(SCAN_LOOKAHEAD, |ahead| ahead.keys.clamp(SCAN_LOOKAHEAD, DEEP_SCAN_LOOKAHEAD)))
+}
+
 // ---------------------------------------------------------------------------
 // The sync
 // ---------------------------------------------------------------------------
@@ -292,14 +301,28 @@ pub struct Position {
 /// the tip. Only before the first scan: once the wallet has a position, a
 /// node reporting a low tip must not rewrite where its history starts, and
 /// one reporting a tip below that position is refused.
+///
+/// A rescan asked to look further along the keys does so up to the tip its
+/// first pass saw. The pass that begins at or past that height ends it.
 pub fn start_pass(state: &WalletState, tip_height: u64, start_hint: Option<u64>) -> Result<Outcome<Position>> {
     let mut scan = scan_of(state)?;
+    let before = scan.clone();
     let mut tx = Tx::new(state);
     if state.sync.is_none() && (scan.birthday_height == 0 || scan.birthday_height > tip_height) {
         scan.birthday_height = match start_hint {
             Some(hint) if scan.birthday_height == 0 && (1..=tip_height).contains(&hint) => hint,
             _ => tip_height,
         };
+    }
+    if let Some(ahead) = scan.look_ahead.take() {
+        let caught_up = |until: u64| state.sync.as_ref().is_some_and(|sync| sync.synced_height >= until as i64);
+        scan.look_ahead = match ahead.until {
+            None => Some(LookAhead { until: Some(tip_height), ..ahead }),
+            Some(until) if caught_up(until) => None,
+            Some(_) => Some(ahead),
+        };
+    }
+    if scan != before {
         tx.push(WalletChange::PutScan { scan: scan.clone() });
     }
     if let Some(sync) = &state.sync {
@@ -657,7 +680,11 @@ pub fn finish_fast_restore(state: &WalletState, wallet_id: &str, handover: i64, 
 /// would free its coins for a second send that silently cancels the first.
 /// Their coins come back held when the scan finds them again (see
 /// `persist_scan`), and until then they are not there to spend.
-pub fn reset_for_rescan(state: &WalletState, height: u64, fast: bool) -> Result<Outcome> {
+///
+/// `deep` looks further along the keys than a scan usually does, for a
+/// wallet whose seed another wallet used and left a long run of keys
+/// unused (see `LookAhead`).
+pub fn reset_for_rescan(state: &WalletState, height: u64, fast: bool, deep: bool) -> Result<Outcome> {
     scan_of(state)?;
     let mut tx = Tx::new(state);
     tx.push(WalletChange::Reset);
@@ -670,6 +697,7 @@ pub fn reset_for_rescan(state: &WalletState, height: u64, fast: bool) -> Result<
             next_key_indices: FRESH_KEY_INDICES,
             restore: fast.then(|| "fast".to_string()),
             restored_at: None,
+            look_ahead: deep.then_some(LookAhead { keys: DEEP_SCAN_LOOKAHEAD, until: None }),
         },
     });
     Ok(tx.done(()))
