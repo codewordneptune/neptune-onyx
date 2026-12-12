@@ -105,13 +105,18 @@ speaks crosses as JSON text; witnesses, kernels and proofs cross as bytes.
   `abandon` when the write failed).
 
 Keys (`src/account.rs`). Derived through neptune-wallet, so phrases, keys and
-bech32m addresses match neptune-core. Three kinds, shown in the app as
-Standard, Short and View-only: `generation` (lattice-based, long, the
-default), `ec_hybrid` (short) and `viewing`. Symmetric keys decode as
-addresses upstream but are secrets, so `parse_recipient` refuses them. Scans
-try every key of every kind up to the next unused index plus
-`KEY_LOOKAHEAD` (5). A new wallet starts at
-`{ generation: 1, ec_hybrid: 0, viewing: 0 }`.
+bech32m addresses match neptune-core. Three kinds have addresses, shown in
+the app as Standard, Short and View-only: `generation` (lattice-based, long,
+the default), `ec_hybrid` (short) and `viewing`. A fourth, `symmetric`, has
+none: upstream its address is the key itself, a secret that spends, so
+`address` and `parse_recipient` refuse it, and the app neither gives one out
+nor pays one. The wallet holds these keys all the same, because other
+wallets of the same seed phrase send their change to them (Neptune Wallet
+to key 0, neptune-core before 0.11.0 to the next unused one), and those
+coins are found and spent like any other. Scans try every key of all four
+kinds up to the next unused index plus `KEY_LOOKAHEAD` (5). A new wallet
+starts at `{ generation: 1, ec_hybrid: 0, viewing: 0 }`; `symmetric` is
+written once a symmetric key holds a coin, and reads as 0 until then.
 
 Scanning (`src/scan.rs`, `src/chain.rs`). `scan_blocks(blocks_response,
 unspent, next_key_indices, expectation)` first holds the answer against the
@@ -155,15 +160,34 @@ and a lower memory peak), until the payments plus the fee are covered.
 
 - refuses a membership-proof snapshot whose height is not the tip's;
 - verifies each membership proof against the snapshot's mutator set;
-- makes one output per payment, in the request's order, and the change to
-  generation key 0 last, all announced on chain so the ordinary scan finds
-  the change;
+- makes one output per payment, in the request's order, and the change
+  last (`change_output`), all announced on chain so the ordinary scan finds
+  the change. It goes to the viewing-address key the request names
+  (`change_viewing_index`), or to generation key 0 when it names none;
 - refuses an address paid twice (sender randomness comes from the height
   and the receiver, so two equal payments would be one output twice);
 - adds lustration announcements when the tip requires them and the request
   allows it;
 - returns the bincode `PrimitiveWitness` and kernel. The txid is the
   kernel's MAST hash.
+
+The change's key (`ledger::change_key`, the `changeKey` operation). Before
+it builds, the send flow asks the ledger which viewing-address key the
+change goes to. A key of its own for each send keeps sends from sharing a
+receiver identifier, and a viewing key's announcement is short. Whoever
+holds a viewing address reads every payment made to it, so the key must be
+one nobody holds: past the newest viewing key a coin was found on, never
+key 0 (the kind's main address), not an address given out or named (the
+`addressesGiven` and `addressLabels` notes), and not the key of a send of
+this device that still waits (its row's `changeKey`). It lies within
+`KEY_LOOKAHEAD`, so a restore finds the coin. When every free key waits for
+a send, the last of them is shared. With no key free, or while the wallet's
+notes are not kept in the engine, the answer is none and the change goes to
+generation key 0. Receive, in turn, offers no View-only address that a send
+being made, or one not yet settled, names for its change. What the wallet
+cannot know after a restore from the seed phrase alone, or on a second
+device, is which View-only addresses were given out and never paid: change
+can land on one of those.
 
 Claim versions. Proofs for the rules since the delta fork (Mainnet block
 55,000, Testnet 5,400, Regtest from the start) carry Triton VM claim version

@@ -188,8 +188,9 @@ rather than in a browser's.
   chain, also gives it identifiers made from your addresses, as above. The app shows
   the full list under Settings, About, Privacy statement.
 - **What the chain shows.** Anyone can link the payments made to one
-  address, and your own sends too, because their change returns to your
-  main address. Amounts stay hidden. Give each payer a new address.
+  address. The change of each send goes to a new key of its own, so your
+  sends are not linked through it. Amounts stay hidden. Give each payer a
+  new address.
 - **What the node is trusted for.** It cannot spend your coins, and on
   Mainnet it cannot invent a confirmed payment without mining it. It can
   hide payments, show a pending payment that never confirms, or show an old

@@ -3,7 +3,7 @@
 What this wallet keeps, what it sends and to whom, and what is public. The
 same text is shown in the app under Settings, About, Privacy statement; the
 app's copy (`web/src/content/privacy.ts`) is the reference and this file
-mirrors it. Last changed 2026-12-05.
+mirrors it. Last changed 2026-12-09.
 
 The desktop and Android apps show the same statement with a few sentences
 changed where they differ from a browser; those are marked below.
@@ -67,15 +67,16 @@ about), which coins each send spends, and the sends you make. If you keep
 several wallets here and use one node, it can tell they are on the same
 device. It never receives your seed phrase, your password, your contacts,
 the names you gave your addresses, or the names and notes in payment
-requests. Your addresses reach it only as identifiers: your main address's
-in the change of each send, as anyone reading the chain sees it later, and
-all of them in a fast restore or a rebuild (below).
+requests. Your addresses reach it only as identifiers, in a fast restore or
+a rebuild (below). The change of each send carries the identifier of a key
+of its own, as anyone reading the chain sees it later.
 
 **A fast restore or rescan tells it more.** The identifiers of all your
-addresses, including a few of each kind you have not used yet, go to its
-coin index. The node then learns every payment you have received and every
-coin you have spent, and can recognise later payments to those addresses
-too, though not the amounts. The app does the same, if the node has a coin
+addresses and of the keys your change goes to, including a few of each kind
+you have not used yet, go to its coin index. The node then learns every
+payment you have received and every coin you have spent, and can recognise
+later payments to those addresses too, though not the amounts. The app does
+the same, if the node has a coin
 index, when it rebuilds a wallet's history from the chain: after you tap
 Rebuild from the chain, or when an update could not carry the history
 over. The private restore and rescan, which download the blocks, tell it
@@ -160,15 +161,21 @@ it and where in the chain it came from, so anyone can link the payment to
 the ones that funded it. The recipient and the amount you send stay
 private. The Send screen says so and asks before such a send goes out.
 
-The change from each of your sends comes back to your Standard main
-address and is announced the same way, so anyone reading the chain can link
-your sends to each other and to payments made to that address, though not
-see the amounts. Each transaction's fee and time are public too. To keep a
-payer apart from your sends, give them a new address rather than the main
-one.
+The change from each of your sends goes to a new key each time, one the app
+does not give out as an address, and is announced the same way. So the
+change does not link your sends to each other, or to payments made to your
+addresses. In the rare case that no such key is free, two sends share one,
+or the change goes to your Standard main address instead. Earlier versions
+of the app sent all change there, so sends made with them stay linked to
+each other and to payments made to that address. Each transaction's fee and
+time are public too.
 
 A View-only address, if you hand one out, lets its holder see every payment
-it receives. The Receive screen says so beside it.
+it receives. The Receive screen says so beside it. The app keeps a list of
+the View-only addresses you gave out, so that no change goes to one. A
+restore from the seed phrase alone does not bring that list back (a backup
+file does): change can then go to an address you gave out that nobody has
+paid yet, and its holder sees that change.
 
 A Short address, if a future quantum computer learns it, would let its
 owner see every payment made to it, though never spend them. The Receive

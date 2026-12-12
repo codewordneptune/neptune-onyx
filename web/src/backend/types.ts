@@ -29,6 +29,13 @@ export interface Weighed {
 /** Address kinds the app offers; names match the Rust serde names. */
 export type KeyKind = 'generation' | 'ec_hybrid' | 'viewing';
 
+/**
+ * The kinds of key a coin can lie on: an address kind, or a symmetric key,
+ * which has no address. Other wallets of the same seed phrase send their
+ * change to one.
+ */
+export type CoinKeyKind = KeyKind | 'symmetric';
+
 /** A wallet on this device, as envelopeTwin compares a seed phrase with it: by its seed phrase's wrapping. */
 export interface TwinCandidate {
   id: string;
@@ -41,6 +48,8 @@ export interface NextKeyIndices {
   generation: number;
   ec_hybrid: number;
   viewing: number;
+  /** Absent until a symmetric key holds a coin. */
+  symmetric?: number;
 }
 
 export interface ScanResult {
@@ -53,7 +62,7 @@ export interface PendingIncoming {
   commitment: string;
   amount_nau: string;
   amount: string;
-  key_kind: KeyKind;
+  key_kind: CoinKeyKind;
   key_index: number;
   /** Created by a transaction built from this seed: not incoming. */
   own: boolean;
@@ -100,7 +109,7 @@ export interface StoredUtxo {
   own_build_height?: number | null;
   amount_nau: string;
   amount: string;
-  key_kind: KeyKind;
+  key_kind: CoinKeyKind;
   key_index: number;
   release_date_ms: number | null;
   confirmed_height: number;
@@ -125,6 +134,8 @@ export interface SendRequest {
   accept_lustration: boolean;
   /** The fee in nau, exactly as reviewed. When present the core sends it and the text is for the record. */
   fee_nau?: string;
+  /** The viewing-address key the change goes to, as the ledger's changeKey chose it. Absent: the first generation key. */
+  change_viewing_index?: number;
 }
 
 export interface InputPlan {
@@ -208,6 +219,7 @@ export type LedgerOp =
   | { op: 'finishFastRestore'; handover: number; lowest: number; now: number }
   | { op: 'resetForRescan'; height: number; fast: boolean }
   | { op: 'clearRestore' }
+  | { op: 'changeKey' }
   | { op: 'recordPending'; entry: HistoryRecord }
   | { op: 'discardPending'; txid: string }
   | { op: 'forgetSend'; txid: string }
@@ -241,6 +253,8 @@ export interface LedgerAnswers {
   finishFastRestore: null;
   resetForRescan: null;
   clearRestore: null;
+  /** The viewing-address key for the next send's change, or null: it then goes to the first generation key. */
+  changeKey: number | null;
   recordPending: null;
   discardPending: null;
   /** Whether the send was given up: false when it was no longer pending. */

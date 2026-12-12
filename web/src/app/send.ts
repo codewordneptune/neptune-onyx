@@ -13,6 +13,7 @@ import { cleanText } from '../util/text';
 import type { LedgerAnswer, LedgerOp, Prover, ProveOutcome, ProveProgress } from '../backend/types';
 import type { HistoryRecord, LastProving } from '../storage/db';
 import type { InputPlan, SendPlan, SendRequest, StoredUtxo, WalletCore } from '../backend/types';
+import { addressKey } from './addressLabels';
 
 export type SendStage = 'planning' | 'membership-proofs' | 'building' | 'proving' | 'confirming' | 'offline' | 'submitting' | 'done';
 
@@ -51,6 +52,8 @@ export interface SendProgress {
   inputs?: number;
   /** Why the flow started over, when it did: shown on the strip. */
   note?: string;
+  /** Once chosen: the key this send's change goes to, as kind:index. Receive offers no such address meanwhile. */
+  changeKey?: string;
 }
 
 /**
@@ -407,6 +410,11 @@ export class SendService {
     const first = sendStamp(Date.now(), await this.newestBlockTime(tip.timestamp));
     if (first.clockProblem) throw new Error(first.clockProblem);
     const plan = await this.planWith(await this.spendable(first.stampMs), request, first.stampMs, rivals);
+    // Chosen once: a proof made again after a new block pays the same key.
+    const changeIndex = await this.ledger({ op: 'changeKey' });
+    const keyed: SendRequest = changeIndex === null ? request : { ...request, change_viewing_index: changeIndex };
+    const changeKey = changeIndex === null ? undefined : addressKey('viewing', changeIndex);
+    if (changeKey) onProgress({ stage: 'planning', changeKey });
 
     // The proof commits to the inputs as of one snapshot of the chain, and
     // blocks may be mined during the minutes of proving. Nodes from
@@ -429,7 +437,7 @@ export class SendService {
       let built;
       const stamp = sendStamp(Date.now(), await this.newestBlockTime(tipHeader.timestampMs)).stampMs;
       try {
-        built = await this.core.buildSend(plan.inputs, snapshotResponse, tipHeader.raw, request, stamp);
+        built = await this.core.buildSend(plan.inputs, snapshotResponse, tipHeader.raw, keyed, stamp);
       } catch (e) {
         if (e instanceof Error && e.message.includes('lustration')) throw new RequiresLustrationError();
         // A block between the two questions above: nothing is proved yet, so
@@ -499,7 +507,7 @@ export class SendService {
       // there, and a second attempt cannot quietly pick the same coins or,
       // after the first confirms, different ones.
       const txid = built.summary.txid;
-      await this.recordPending(txid, request, built.summary, note);
+      await this.recordPending(txid, request, built.summary, note, changeKey);
       await onRecorded?.(txid);
       let accepted: boolean | null;
       try {
@@ -546,7 +554,7 @@ export class SendService {
   }
 
   /** Mark the inputs reserved and add the pending history entry. */
-  private async recordPending(txid: string, request: SendRequest, summary: SendPlan['summary'], note: string | null): Promise<void> {
+  private async recordPending(txid: string, request: SendRequest, summary: SendPlan['summary'], note: string | null, changeKey?: string): Promise<void> {
     const commitments = summary.output_commitments ?? [];
     const entry: HistoryRecord = {
       key: `${this.accountId}:sent:${txid}`,
@@ -569,6 +577,8 @@ export class SendService {
       // The transaction's own timestamp: three days of the chain's time
       // after it, no block can take the send (see the engine's expire_sends).
       stampMs: summary.timestamp_ms,
+      // Until the send is settled, no other send's change goes to this key, and Receive does not offer it.
+      ...(changeKey && summary.change_nau ? { changeKey } : {}),
     };
     // The inputs held and the row written, together.
     await this.ledger({ op: 'recordPending', entry });

@@ -29,6 +29,8 @@ export interface SendJob {
   /** When proving began, so the elapsed time survives leaving the Send screen. */
   provingSince: number | null;
   progress: SendProgress;
+  /** The key its change goes to, once chosen (SendProgress.changeKey). */
+  changeKey?: string;
   done: boolean;
   outcome: SendOutcome | null;
   error: string | null;
@@ -489,6 +491,7 @@ export function AppProvider({ services, children }: { services: Services; childr
       let peakMb = 0;
       let inputs: number | undefined;
       let provingSince: number | null = null;
+      let changeKey: string | undefined;
       try {
         const outcome = await service.send(
           request,
@@ -498,11 +501,12 @@ export function AppProvider({ services, children }: { services: Services; childr
           if (progress.claimVersion) claimVersion = progress.claimVersion;
           if (progress.inputs) inputs = progress.inputs;
           if (progress.stage === 'proving') provingSince ??= Date.now();
+          if (progress.changeKey) changeKey = progress.changeKey;
           if (progress.proving) {
             threads = progress.proving.threads;
             peakMb = Math.max(peakMb, progress.proving.memoryMb);
           }
-          setSendJob((job) => (job ? { ...job, progress, provingSince } : job));
+          setSendJob((job) => (job ? { ...job, progress, provingSince, changeKey } : job));
           },
           {
             note,

@@ -308,6 +308,7 @@ pub fn set_aside_state(salvaged: &WalletState, dump: &Dump, wallet_id: &str) -> 
         a.generation = a.generation.max(b.generation);
         a.ec_hybrid = a.ec_hybrid.max(b.ec_hybrid);
         a.viewing = a.viewing.max(b.viewing);
+        a.symmetric = a.symmetric.max(b.symmetric);
     }
     for entry in salvaged.history.values().filter(|h| crate::ledger::own_send(h) && (h.status == "pending" || crate::ledger::given_up(h))) {
         state.history.insert(entry.key.clone(), entry.clone());

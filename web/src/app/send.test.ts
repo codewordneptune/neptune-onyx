@@ -48,13 +48,18 @@ class FakeCore implements Partial<WalletCore> {
   }
   /** The stamps sends were built with, in order. */
   stamps: number[] = [];
+  /** The requests sends were built from, in order. */
+  requests: SendRequest[] = [];
+  /** The change the built send reports. */
+  changeNau: string | null = null;
   async buildSend(inputs: StoredUtxo[], _s: string, _t: string, request: SendRequest, stampMs: number): Promise<SendPlan> {
     this.stamps.push(stampMs);
+    this.requests.push(request);
     if (this.lustration && !request.accept_lustration) throw new Error('this send requires lustration announcements; confirm to proceed');
     return {
       witness: new Uint8Array([1, 2, 3]),
       kernel: new Uint8Array([4]),
-      summary: { txid: 'tx-abc', input_hashes: inputs.map((u) => u.hash), amount_nau: '5', fee_nau: '1', change_nau: null,
+      summary: { txid: 'tx-abc', input_hashes: inputs.map((u) => u.hash), amount_nau: '5', fee_nau: '1', change_nau: this.changeNau,
       output_commitments: this.commitments, timestamp_ms: 0, built_against_height: 10, built_against_hash: 'h', requires_lustration: this.lustration },
     };
   }
@@ -247,6 +252,37 @@ describe('send service', () => {
       { commitment: 'c-b', role: 'recipient' },
       { commitment: 'c-change', role: 'change' },
     ]);
+  });
+
+  it('sends the change to a key of its own, kept with the send until it is settled', async () => {
+    const { core, service } = await setup();
+    await vault.store.storeMigrate('acc', ['private'], { accounts: [account] });
+    await vault.store.storeCommit('acc', [{ op: 'putPrivate', key: 'addressesGiven', value: ['viewing:1'] }]);
+    core.changeNau = '2';
+    core.commitments = ['c-pay', 'c-change'];
+    const said: (string | undefined)[] = [];
+    await service.send(request, (p) => said.push(p.changeKey));
+    // Not the one given out: its holder would read the change.
+    expect(core.requests[0].change_viewing_index).toBe(2);
+    expect(said.filter(Boolean)).toEqual(['viewing:2']);
+    expect((await view.get('history', 'acc:sent:tx-abc'))?.changeKey).toBe('viewing:2');
+    // While that send waits, the next one's change goes elsewhere.
+    expect(await vault.store.ledger('acc', { op: 'changeKey' })).toBe(3);
+  });
+
+  it('names no key for the change while the wallet keeps its notes outside the engine, or when nothing comes back', async () => {
+    const { core, service } = await setup();
+    core.changeNau = '2';
+    await service.send(request, () => {});
+    expect('change_viewing_index' in core.requests[0]).toBe(false);
+    expect((await view.get('history', 'acc:sent:tx-abc'))?.changeKey).toBeUndefined();
+
+    await vault.store.storeMigrate('acc', ['private'], { accounts: [account] });
+    await view.put('utxos', row(stored('c', '6', 6)));
+    core.changeNau = null;
+    await service.send(request, () => {});
+    expect(core.requests[1].change_viewing_index).toBe(1);
+    expect((await view.get('history', 'acc:sent:tx-abc'))?.changeKey).toBeUndefined();
   });
 
   it('writes the send down and holds its coins before the node hears of it', async () => {

@@ -29,7 +29,7 @@ use vault_core::scan::ScanResult;
 const HEIGHT: u64 = 54_000;
 
 /// A new wallet's indices: it starts with generation address 0.
-const NEW_WALLET: NextKeyIndices = NextKeyIndices { generation: 1, ec_hybrid: 0, viewing: 0 };
+const NEW_WALLET: NextKeyIndices = NextKeyIndices { generation: 1, ec_hybrid: 0, viewing: 0, symmetric: 0 };
 
 fn account() -> Account {
     Account::from_phrase(&Account::generate_phrase(), Network::RegTest).unwrap()

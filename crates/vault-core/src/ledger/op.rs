@@ -59,6 +59,8 @@ pub enum Op {
     ClearRestore,
 
     // Sends.
+    /// The viewing-address key for the next send's change, or null (see `change_key`).
+    ChangeKey,
     RecordPending { entry: Value },
     DiscardPending { txid: String },
     ForgetSend { txid: String },
@@ -163,6 +165,7 @@ pub fn run(state: &WalletState, wallet_id: &str, op: Op, keys: Option<&mut Accou
         Op::ResetForRescan { height, fast } => wrote(reset_for_rescan(state, height, fast)?),
         Op::ClearRestore => wrote(clear_restore(state)?),
 
+        Op::ChangeKey => read(change_key(state)?),
         Op::RecordPending { entry } => wrote(record_pending(state, history_entry(entry)?)),
         Op::DiscardPending { txid } => wrote(discard_pending(state, wallet_id, &txid)),
         Op::ForgetSend { txid } => said(forget_send(state, wallet_id, &txid)),

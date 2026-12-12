@@ -60,6 +60,7 @@ pub struct StoredUtxo {
     /// Amount formatted for display.
     pub amount: String,
     /// Kind of the key that owns it (older records lack it: generation).
+    /// `symmetric` for a coin another wallet of this seed put on one.
     #[serde(default)]
     pub key_kind: KeyKind,
     /// Derivation index of that key.
@@ -105,7 +106,8 @@ pub fn own_build_height(
 
 /// What a fast restore asks the node's index for: the announcement flag
 /// (purpose, receiver identifier) of every key the scan would try, the
-/// same keys up to the lookahead per kind. The node learns these.
+/// same keys up to the lookahead per kind, symmetric keys among them. The
+/// node learns these.
 pub fn announcement_flags(account: &mut Account, next_key_indices: &NextKeyIndices) -> Vec<AnnouncementFlag> {
     let mut flags = Vec::new();
     for kind in KeyKind::ALL {
@@ -167,6 +169,14 @@ pub struct NextKeyIndices {
     pub generation: u64,
     pub ec_hybrid: u64,
     pub viewing: u64,
+    /// Written once a symmetric key holds a coin, so a record without one
+    /// keeps the form it always had.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub symmetric: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 impl NextKeyIndices {
@@ -175,6 +185,7 @@ impl NextKeyIndices {
             KeyKind::Generation => self.generation,
             KeyKind::EcHybrid => self.ec_hybrid,
             KeyKind::Viewing => self.viewing,
+            KeyKind::Symmetric => self.symmetric,
         }
     }
 
@@ -184,6 +195,7 @@ impl NextKeyIndices {
             KeyKind::Generation => &mut self.generation,
             KeyKind::EcHybrid => &mut self.ec_hybrid,
             KeyKind::Viewing => &mut self.viewing,
+            KeyKind::Symmetric => &mut self.symmetric,
         };
         *slot = (*slot).max(index + 1);
     }

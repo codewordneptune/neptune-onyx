@@ -687,6 +687,76 @@ fn giving_up_on_a_send_a_block_confirmed_meanwhile_changes_nothing() {
     assert!(late.changes.is_empty() && !late.value, "nothing was given up");
 }
 
+// ------------------------------------------------------------ the change key
+
+/// A wallet whose private notes are kept in the engine.
+fn noted() -> WalletState {
+    let mut state = wallet();
+    state.migrated.insert("private".into());
+    state
+}
+
+fn send_with_change(txid: &str, inputs: &[&str], change_key: &str) -> HistoryEntry {
+    let mut entry = pending_send(txid, inputs, &[]);
+    entry.extra.insert("changeKey".into(), json!(change_key));
+    entry
+}
+
+#[test]
+fn change_goes_to_the_first_viewing_key_no_one_can_hold() {
+    // Notes kept elsewhere: what was given out is not known here.
+    assert_eq!(change_key(&wallet()).unwrap(), None);
+
+    // Never the kind's main address.
+    let mut state = noted();
+    assert_eq!(change_key(&state).unwrap(), Some(1));
+
+    // Not one given out, not one with a name; other kinds do not count.
+    state.private.insert("addressesGiven".into(), json!(["viewing:1", "generation:2", "viewing:x"]));
+    state.private.insert("addressLabels".into(), json!({ "viewing:2": "Shop", "ec_hybrid:3": "Rent" }));
+    assert_eq!(change_key(&state).unwrap(), Some(3));
+
+    // Past the newest key a coin was found on.
+    state.scan.as_mut().unwrap().next_key_indices.viewing = 4;
+    assert_eq!(change_key(&state).unwrap(), Some(4));
+
+    // Nothing within a restore's reach is free.
+    let reach: Vec<String> = (4..=4 + KEY_LOOKAHEAD).map(|index| format!("viewing:{index}")).collect();
+    state.private.insert("addressesGiven".into(), json!(reach));
+    assert_eq!(change_key(&state).unwrap(), None);
+}
+
+#[test]
+fn sends_that_wait_each_have_a_change_key_of_their_own() {
+    let mut state = noted();
+    persist(&mut state, &[block(120, vec![coin("a", 1, 120), coin("b", 1, 120)], &[], &[])]);
+    run(&mut state, |s| record_pending(s, send_with_change("t1", &["a"], "viewing:1")));
+    assert_eq!(change_key(&state).unwrap(), Some(2));
+
+    // Given up on, it can still go through, and its change would still land there.
+    assert!(run(&mut state, |s| forget_send(s, W, "t1")));
+    assert_eq!(change_key(&state).unwrap(), Some(2));
+
+    // Its coin went elsewhere: it never will, and the key is free again.
+    persist(&mut state, &[block(121, vec![], &["a"], &[])]);
+    assert_eq!(change_key(&state).unwrap(), Some(1));
+
+    // A spend made on another device names no key.
+    run(&mut state, |s| record_outgoing(s, outgoing("t2", &["b"])));
+    assert_eq!(change_key(&state).unwrap(), Some(1));
+}
+
+#[test]
+fn when_every_free_key_waits_for_a_send_the_last_is_shared() {
+    let mut state = noted();
+    for index in 1..=KEY_LOOKAHEAD {
+        let txid = format!("t{index}");
+        run(&mut state, |s| record_pending(s, send_with_change(&txid, &[], &format!("viewing:{index}"))));
+        let next = if index < KEY_LOOKAHEAD { index + 1 } else { KEY_LOOKAHEAD };
+        assert_eq!(change_key(&state).unwrap(), Some(next));
+    }
+}
+
 // ------------------------------------------------------------ a node's competing chain
 
 /// Real mainnet blocks 54,000 and 54,001, as the node sends them.
