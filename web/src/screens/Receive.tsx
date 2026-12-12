@@ -482,9 +482,9 @@ export function Receive() {
     notifications.show({ message: 'Address copied', color: 'green', autoClose: 4000 });
   };
 
-  // The sync looks for payments on every address up to a few past the
-  // newest one that has received something. An address further out would
-  // never be looked at, and a payment to it never found, so none is offered.
+  // Addresses are offered only a few past the newest one that has received
+  // something. The sync looks further than that, and what lies between is
+  // left for keys another wallet on this seed phrase may have used up.
   const used = account ? nextKeyIndicesOf(account)[kind] : 0;
   const furthest = used + KEY_LOOKAHEAD;
   // How many payments came through each address, for its row in the list:

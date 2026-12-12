@@ -82,8 +82,14 @@ export interface ScanExpectation {
   watch: string[];
 }
 
-/** How many addresses past the newest used one the scan looks at; the core's KEY_LOOKAHEAD. */
+/** How many addresses past the newest used one Receive offers; the core's KEY_LOOKAHEAD. The scan looks further. */
 export const KEY_LOOKAHEAD = 5;
+
+/** How many addresses past the newest used one a scan looks for payments on; the core's SCAN_LOOKAHEAD. */
+export const SCAN_LOOKAHEAD = 20;
+
+/** The same for a rescan asked to look further; the core's DEEP_SCAN_LOOKAHEAD. */
+export const DEEP_SCAN_LOOKAHEAD = 100;
 
 /** The core's message when a block does not follow the wallet's last one: a reorganisation, not an error. */
 export const NOT_LINKED = 'chain check: not linked';
@@ -194,6 +200,8 @@ export interface ScanSettings {
    */
   restore?: 'fast' | 'rebuild';
   restoredAt?: number;
+  /** While a rescan asked to look further along the addresses runs: how far, and the block at which that ends. */
+  lookAhead?: { keys: number; until?: number };
 }
 
 /**
@@ -217,7 +225,7 @@ export type LedgerOp =
   | { op: 'rollBack'; height: number; hash: string | null; now: number }
   | { op: 'persistScan'; result: ScanResult; keepBlocks?: number; now: number }
   | { op: 'finishFastRestore'; handover: number; lowest: number; now: number }
-  | { op: 'resetForRescan'; height: number; fast: boolean }
+  | { op: 'resetForRescan'; height: number; fast: boolean; deep?: boolean }
   | { op: 'clearRestore' }
   | { op: 'changeKey' }
   | { op: 'recordPending'; entry: HistoryRecord }

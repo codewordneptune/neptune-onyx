@@ -33,7 +33,7 @@ use serde::Serialize;
 
 use crate::account::Account;
 use crate::account::KeyKind;
-use crate::account::KEY_LOOKAHEAD;
+
 use crate::amount;
 use crate::chain;
 
@@ -108,10 +108,10 @@ pub fn own_build_height(
 /// (purpose, receiver identifier) of every key the scan would try, the
 /// same keys up to the lookahead per kind, symmetric keys among them. The
 /// node learns these.
-pub fn announcement_flags(account: &mut Account, next_key_indices: &NextKeyIndices) -> Vec<AnnouncementFlag> {
+pub fn announcement_flags(account: &mut Account, next_key_indices: &NextKeyIndices, lookahead: u64) -> Vec<AnnouncementFlag> {
     let mut flags = Vec::new();
     for kind in KeyKind::ALL {
-        for key in account.keys_up_to(kind, next_key_indices.get(kind) + KEY_LOOKAHEAD) {
+        for key in account.keys_up_to(kind, next_key_indices.get(kind) + lookahead) {
             flags.push(AnnouncementFlag::from(&key.to_address()));
         }
     }
@@ -210,13 +210,15 @@ pub struct ScanResult {
 
 /// Scan a batch of blocks, in order. `unspent` are the wallet's unspent UTXOs
 /// before the batch; UTXOs found in earlier blocks of the batch are watched
-/// for spends in later ones. The blocks are first held against what was
+/// for spends in later ones. Keys of each kind are tried up to `lookahead`
+/// past the next unused one. The blocks are first held against what was
 /// asked for (see `chain`); nothing is scanned from an answer that fails.
 pub fn scan_blocks(
     account: &mut Account,
     blocks: Vec<RpcWalletBlock>,
     unspent: Vec<StoredUtxo>,
     next_key_indices: NextKeyIndices,
+    lookahead: u64,
     expectation: &chain::Expectation,
 ) -> Result<ScanResult> {
     let mut working_unspent = unspent;
@@ -241,12 +243,13 @@ pub fn scan_blocks(
             num_aocl_leafs_prior,
             &working_unspent,
             next_key_indices,
+            lookahead,
             height,
             &block_hash.to_hex(),
             timestamp_ms,
         );
         next_key_indices = next;
-        incoming.extend(guesser_reward(account, block_hash, &kernel, &addition_records, &mut next_key_indices)?);
+        incoming.extend(guesser_reward(account, block_hash, &kernel, &addition_records, &mut next_key_indices, lookahead)?);
 
         working_unspent.retain(|u| !spent.contains(&u.hash));
         working_unspent.extend(incoming.iter().cloned());
@@ -290,11 +293,12 @@ fn guesser_reward(
     kernel: &BlockKernel,
     addition_records: &[AdditionRecord],
     next_key_indices: &mut NextKeyIndices,
+    lookahead: u64,
 ) -> Result<Vec<StoredUtxo>> {
     let header = &kernel.header;
     let mut guesser = None;
     'kinds: for kind in KeyKind::ALL {
-        for index in 0..=next_key_indices.get(kind) + KEY_LOOKAHEAD {
+        for index in 0..=next_key_indices.get(kind) + lookahead {
             let key = account.key(kind, index);
             // The key holds its lock script hash; the receiver digest costs a hash.
             if key.lock_script_hash() == header.guesser_receiver_data.lock_script_hash
@@ -376,6 +380,7 @@ pub fn scan_kernel(
     num_aocl_leafs_prior: u64,
     unspent: &[StoredUtxo],
     next_key_indices: NextKeyIndices,
+    lookahead: u64,
     height: u64,
     block_hash_hex: &str,
     timestamp_ms: u64,
@@ -384,7 +389,7 @@ pub fn scan_kernel(
     // the lookahead, then confirm the addition record really is in the block.
     let mut keys = Vec::new();
     for kind in KeyKind::ALL {
-        keys.extend(account.keys_up_to(kind, next_key_indices.get(kind) + KEY_LOOKAHEAD));
+        keys.extend(account.keys_up_to(kind, next_key_indices.get(kind) + lookahead));
     }
     let announced = SpendingKey::scan_announcements_for_keys(&tx_kernel.announcements, keys);
 
@@ -504,11 +509,12 @@ pub fn scan_mempool_kernel(
     tx_kernel: &TransactionKernel,
     unspent: &[StoredUtxo],
     next_key_indices: NextKeyIndices,
+    lookahead: u64,
     tip_height: u64,
 ) -> MempoolScan {
     let mut keys = Vec::new();
     for kind in KeyKind::ALL {
-        keys.extend(account.keys_up_to(kind, next_key_indices.get(kind) + KEY_LOOKAHEAD));
+        keys.extend(account.keys_up_to(kind, next_key_indices.get(kind) + lookahead));
     }
     let announced = SpendingKey::scan_announcements_for_keys(&tx_kernel.announcements, keys);
 

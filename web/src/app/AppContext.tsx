@@ -76,7 +76,7 @@ export interface AppState {
    * local view is rebuilt from the new start and not from where the old
    * pass happened to be.
    */
-  rescan: (height: number, fast?: boolean) => Promise<void>;
+  rescan: (height: number, fast?: boolean, deep?: boolean) => Promise<void>;
   /** When the last sync pass finished without error. */
   lastSyncedAt: number | null;
   /** The browser's own view of connectivity. */
@@ -733,10 +733,10 @@ export function AppProvider({ services, children }: { services: Services; childr
   }, [services, accountId, locked, refresh, watchMempool]);
 
   const rescan = useCallback(
-    async (height: number, fast = false) => {
+    async (height: number, fast = false, deep = false) => {
       if (!accountId) return;
       await stopSync();
-      await services.accounts.rescanFrom(accountId, height, fast);
+      await services.accounts.rescanFrom(accountId, height, fast, deep);
       await refresh();
       void syncNow();
     },

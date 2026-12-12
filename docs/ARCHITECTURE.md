@@ -113,13 +113,24 @@ none: upstream its address is the key itself, a secret that spends, so
 nor pays one. The wallet holds these keys all the same, because other
 wallets of the same seed phrase send their change to them (Neptune Wallet
 to key 0, neptune-core before 0.11.0 to the next unused one), and those
-coins are found and spent like any other. Scans try every key of all four
-kinds up to the next unused index plus `KEY_LOOKAHEAD` (5). A new wallet
+coins are found and spent like any other. A new wallet
 starts at `{ generation: 1, ec_hybrid: 0, viewing: 0 }`; `symmetric` is
 written once a symmetric key holds a coin, and reads as 0 until then.
 
+How far the keys reach. Scans try every key of all four kinds up to the
+next unused index plus `SCAN_LOOKAHEAD` (20). Addresses are given out, and
+change is placed, only up to `KEY_LOOKAHEAD` (5) past it. The scan looks
+further than the wallet places anything because another wallet of the same
+seed phrase can leave a run of keys unused: neptune-core moves to its next
+key with every send it makes and every address it hands out, whether or
+not a block ever pays that key. A rescan started with `deep` (the Rescan
+sheet's "Look for payments on more addresses") tries `DEEP_SCAN_LOOKAHEAD`
+(100) keys instead. The scan state keeps that as `lookAhead`, with the tip
+the rescan's first pass saw, and `startPass` drops it once the wallet has
+scanned to that height.
+
 Scanning (`src/scan.rs`, `src/chain.rs`). `scan_blocks(blocks_response,
-unspent, next_key_indices, expectation)` first holds the answer against the
+unspent, next_key_indices, lookahead, expectation)` first holds the answer against the
 request: each block must be the height asked for and follow the one before
 it. When the first does not follow the wallet's last scanned block, the
 error starts with `NOT_LINKED`, which the sync treats as a reorganisation.

@@ -994,9 +994,11 @@ export class AccountService {
   /**
    * Start scanning again from `height`: local sync state, UTXOs, history
    * and block records for the account are dropped and rebuilt from the
-   * chain. Funds are unaffected; only the local view is rebuilt.
+   * chain. Funds are unaffected; only the local view is rebuilt. `deep`
+   * looks for payments on more addresses than a scan usually does, until
+   * the rescan has caught up with the chain.
    */
-  async rescanFrom(accountId: string, height: number, fast = false): Promise<void> {
+  async rescanFrom(accountId: string, height: number, fast = false, deep = false): Promise<void> {
     if (!(await this.db.get('accounts', accountId))) throw new Error('account not found');
     // What scanning found goes, what a person made stays, and the scan state
     // starts again, in one step. The engine's; a wallet is unlocked to do it.
@@ -1008,7 +1010,7 @@ export class AccountService {
     // has them back when the scan finds the sends again.
     const history = await (this.core.storeRead!(accountId, 'history') as Promise<HistoryRecord[]>).catch(() => []);
     await keepSendDetails(this.core, this.engine, accountId, sendDetailsForFile(history, await readSendDetails(this.core, this.engine, accountId).catch(() => [])));
-    await this.core.ledger(accountId, { op: 'resetForRescan', height: Math.max(0, Math.floor(height)), fast });
+    await this.core.ledger(accountId, { op: 'resetForRescan', height: Math.max(0, Math.floor(height)), fast, deep });
     await this.patch(accountId, (current) => ({ ...current, synced: false }));
   }
 

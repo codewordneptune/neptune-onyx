@@ -55,7 +55,8 @@ pub enum Op {
     RollBack { height: i64, hash: Option<String>, now: u64 },
     PersistScan { result: ScanResult, keep_blocks: Option<u64>, now: u64 },
     FinishFastRestore { handover: i64, lowest: u64, now: u64 },
-    ResetForRescan { height: u64, fast: bool },
+    /// `deep`: look further along the keys until the rescan has caught up.
+    ResetForRescan { height: u64, fast: bool, #[serde(default)] deep: bool },
     ClearRestore,
 
     // Sends.
@@ -108,7 +109,7 @@ pub fn run(state: &WalletState, wallet_id: &str, op: Op, keys: Option<&mut Accou
         Op::ForkCandidates { below } => read(fork_candidates(state, below)),
         Op::WatchedCommitments => read(watched_commitments(state)),
         Op::AnnouncementFlags => {
-            let flags = scan::announcement_flags(keys.ok_or_else(keys_needed)?, &next_key_indices(state)?);
+            let flags = scan::announcement_flags(keys.ok_or_else(keys_needed)?, &next_key_indices(state)?, scan_lookahead(state)?);
             read(serde_json::to_string(&flags).context("ledger: cannot write the flags")?)
         }
         Op::AbsoluteIndexSets => {
@@ -123,7 +124,7 @@ pub fn run(state: &WalletState, wallet_id: &str, op: Op, keys: Option<&mut Accou
                 .result
                 .blocks;
             let expectation = Expectation { from, to, prev_hash, watch: watched_commitments(state) };
-            let result = scan::scan_blocks(account, blocks, unspent(state)?, next_key_indices(state)?, &expectation)?;
+            let result = scan::scan_blocks(account, blocks, unspent(state)?, next_key_indices(state)?, scan_lookahead(state)?, &expectation)?;
             read(result)
         }
         Op::ScanMempoolKernel { kernel_response } => {
@@ -139,7 +140,7 @@ pub fn run(state: &WalletState, wallet_id: &str, op: Op, keys: Option<&mut Accou
                     // The core recognises this seed's own outputs against the
                     // tip it last synced to; the window inside is generous.
                     let tip = synced_tip(state).max(0) as u64;
-                    scan::scan_mempool_kernel(account, &kernel, &unspent(state)?, next_key_indices(state)?, tip)
+                    scan::scan_mempool_kernel(account, &kernel, &unspent(state)?, next_key_indices(state)?, scan_lookahead(state)?, tip)
                 }
             };
             read(found)
@@ -162,7 +163,7 @@ pub fn run(state: &WalletState, wallet_id: &str, op: Op, keys: Option<&mut Accou
             wrote(persist_scan(state, wallet_id, &result.blocks, result.next_key_indices, keep_blocks.unwrap_or(KEEP_BLOCKS), now)?)
         }
         Op::FinishFastRestore { handover, lowest, now } => wrote(finish_fast_restore(state, wallet_id, handover, lowest, now)?),
-        Op::ResetForRescan { height, fast } => wrote(reset_for_rescan(state, height, fast)?),
+        Op::ResetForRescan { height, fast, deep } => wrote(reset_for_rescan(state, height, fast, deep)?),
         Op::ClearRestore => wrote(clear_restore(state)?),
 
         Op::ChangeKey => read(change_key(state)?),
@@ -198,6 +199,10 @@ mod op_tests {
         assert!(op.needs_keys());
         let op: Op = serde_json::from_value(json!({ "op": "startPass", "tipHeight": 9 })).unwrap();
         assert!(!op.needs_keys());
+        let op: Op = serde_json::from_value(json!({ "op": "resetForRescan", "height": 5, "fast": true })).unwrap();
+        assert!(matches!(op, Op::ResetForRescan { deep: false, .. }));
+        let op: Op = serde_json::from_value(json!({ "op": "resetForRescan", "height": 5, "fast": true, "deep": true })).unwrap();
+        assert!(matches!(op, Op::ResetForRescan { deep: true, .. }));
     }
 
     #[test]
@@ -210,7 +215,7 @@ mod op_tests {
     #[test]
     fn a_read_changes_nothing_and_a_write_says_what_it_changes() {
         let state = WalletState {
-            scan: Some(ScanState { birthday_height: 0, next_key_indices: FRESH_KEY_INDICES, restore: None, restored_at: None }),
+            scan: Some(ScanState { birthday_height: 0, next_key_indices: FRESH_KEY_INDICES, restore: None, restored_at: None, look_ahead: None }),
             ..Default::default()
         };
         assert!(run(&state, "w", Op::Spendable { now: 0 }, None).unwrap().changes.is_empty());

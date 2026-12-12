@@ -20,6 +20,7 @@ use num_traits::Zero;
 use serde::Deserialize;
 use vault_core::account::Account;
 use vault_core::account::KeyKind;
+use vault_core::account::SCAN_LOOKAHEAD;
 use vault_core::chain;
 use vault_core::chain::Expectation;
 use vault_core::scan;
@@ -53,7 +54,7 @@ fn block_guessed_by(guesser: GuesserReceiverData) -> RpcWalletBlock {
 
 fn scan_one(account: &mut Account, block: RpcWalletBlock, next_key_indices: NextKeyIndices) -> ScanResult {
     let expectation = Expectation { from: HEIGHT, to: HEIGHT, prev_hash: None, watch: vec![] };
-    scan::scan_blocks(account, vec![block], vec![], next_key_indices, &expectation).unwrap()
+    scan::scan_blocks(account, vec![block], vec![], next_key_indices, SCAN_LOOKAHEAD, &expectation).unwrap()
 }
 
 fn nau(amount: &str) -> i128 {
@@ -130,7 +131,7 @@ fn a_block_guessed_by_someone_else_credits_nothing() {
 #[test]
 fn a_guesser_key_is_found_up_to_the_lookahead_and_no_further() {
     let mut account = account();
-    let beyond = NEW_WALLET.generation + vault_core::account::KEY_LOOKAHEAD + 1;
+    let beyond = NEW_WALLET.generation + SCAN_LOOKAHEAD + 1;
     let guesser = account.key(KeyKind::Generation, beyond).guesser_receiver_data();
 
     let result = scan_one(&mut account, block_guessed_by(guesser), NEW_WALLET);
@@ -190,7 +191,7 @@ fn a_spent_reward_coin_is_seen_as_spent() {
     }
     .into_kernel();
     let (incoming, spent, _) =
-        scan::scan_kernel(&mut account, &spend, &[], 0, &coins, result.next_key_indices, HEIGHT + 1, "01", 0);
+        scan::scan_kernel(&mut account, &spend, &[], 0, &coins, result.next_key_indices, SCAN_LOOKAHEAD, HEIGHT + 1, "01", 0);
     assert!(incoming.is_empty());
     assert_eq!(spent, vec![spendable.hash.clone()]);
 }

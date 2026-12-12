@@ -170,7 +170,7 @@ mod wasm {
                 .map_err(|e| JsError::new(&format!("cannot decode unspent utxos: {e}")))?;
             let next_key_indices = serde_json::from_str(next_key_indices_json)
                 .map_err(|e| JsError::new(&format!("cannot decode next key indices: {e}")))?;
-            let result = scan::scan_blocks(&mut self.0, blocks, unspent, next_key_indices, &expectation)
+            let result = scan::scan_blocks(&mut self.0, blocks, unspent, next_key_indices, account::SCAN_LOOKAHEAD, &expectation)
                 .map_err(js_err)?;
             serde_json::to_string(&result).map_err(|e| JsError::new(&e.to_string()))
         }
@@ -197,7 +197,7 @@ mod wasm {
                         .map_err(|e| JsError::new(&format!("cannot decode unspent utxos: {e}")))?;
                     let next_key_indices = serde_json::from_str(next_key_indices_json)
                         .map_err(|e| JsError::new(&format!("cannot decode next key indices: {e}")))?;
-                    scan::scan_mempool_kernel(&mut self.0, &kernel, &unspent, next_key_indices, tip_height as u64)
+                    scan::scan_mempool_kernel(&mut self.0, &kernel, &unspent, next_key_indices, account::SCAN_LOOKAHEAD, tip_height as u64)
                 }
             };
             serde_json::to_string(&result).map_err(|e| JsError::new(&e.to_string()))
@@ -209,7 +209,7 @@ mod wasm {
         pub fn announcement_flags(&mut self, next_key_indices_json: &str) -> Result<String, JsError> {
             let next_key_indices = serde_json::from_str(next_key_indices_json)
                 .map_err(|e| JsError::new(&format!("cannot decode next key indices: {e}")))?;
-            let flags = scan::announcement_flags(&mut self.0, &next_key_indices);
+            let flags = scan::announcement_flags(&mut self.0, &next_key_indices, account::SCAN_LOOKAHEAD);
             serde_json::to_string(&flags).map_err(|e| JsError::new(&e.to_string()))
         }
 

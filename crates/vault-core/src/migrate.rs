@@ -277,7 +277,7 @@ pub fn rebuild_changes(dump: &Dump, wallet_id: &str) -> Vec<WalletChange> {
     let mut changes = vec![
         WalletChange::Reset,
         WalletChange::PutScan {
-            scan: ScanState { birthday_height: birthday, next_key_indices, restore: Some(REBUILD.to_string()), restored_at: None },
+            scan: ScanState { birthday_height: birthday, next_key_indices, restore: Some(REBUILD.to_string()), restored_at: None, look_ahead: None },
         },
     ];
     changes.extend(CHAIN.iter().map(|part| WalletChange::MarkMigrated { part: part.to_string() }));
