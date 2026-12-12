@@ -3,7 +3,7 @@
 What this wallet keeps, what it sends and to whom, and what is public. The
 same text is shown in the app under Settings, About, Privacy statement; the
 app's copy (`web/src/content/privacy.ts`) is the reference and this file
-mirrors it. Last changed 2026-12-09.
+mirrors it. Last changed 2026-12-12.
 
 The desktop and Android apps show the same statement with a few sentences
 changed where they differ from a browser; those are marked below.
@@ -72,8 +72,10 @@ a rebuild (below). The change of each send carries the identifier of a key
 of its own, as anyone reading the chain sees it later.
 
 **A fast restore or rescan tells it more.** The identifiers of all your
-addresses and of the keys your change goes to, including a few of each kind
-you have not used yet, go to its coin index. The node then learns every
+addresses and of the keys your change goes to, including the next twenty of
+each kind, which you have not used yet, go to its coin index. That is the
+next hundred when you tell a rescan to look for payments on more
+addresses. The node then learns every
 payment you have received and every coin you have spent, and can recognise
 later payments to those addresses too, though not the amounts. The app does
 the same, if the node has a coin

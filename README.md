@@ -103,6 +103,8 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
 - Hide amounts with one tap, for using the wallet where others can see. The
   review before a send still shows what it sends.
 - Rescan the chain, fast, or privately from a month or a block you choose.
+  A rescan can look for payments on more addresses than usual, for a seed
+  phrase that neptune-core or another wallet uses too.
 
 **Security and settings**
 
