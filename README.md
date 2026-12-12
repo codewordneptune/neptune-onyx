@@ -86,12 +86,13 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
 - Payments by day, each with its details: the coins, and on Mainnet a link
   to each on the explorer.
 - Search once History is long, by name, note, amount or address, and show
-  only what was sent, received or is waiting.
+  only what was sent, received or is waiting, or only one month or year,
+  with what that period received and sent.
 - The payments one of your addresses received, together: its count on
   Receive leads to them, and a payment's details say which address it was
   paid to.
-- Export History as a spreadsheet (CSV), all of it or one year, for
-  bookkeeping. The file is not encrypted.
+- Export History as a spreadsheet (CSV), all of it, one year or one
+  month, for bookkeeping. The file is not encrypted.
 - A note of your own on any send, and on any payment received once a block
   confirms it, added or changed in its details.
 - A send that the node has stopped carrying is marked "Not going through".

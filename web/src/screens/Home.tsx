@@ -2,8 +2,8 @@
 
 import { ActionIcon, Button, Group, Menu, Paper, Select, Stack, Text, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
-import { IconAlertCircle, IconArrowDownLeft, IconArrowUpRight, IconArrowsExchange, IconCheck, IconChevronRight, IconCircle, IconCircleCheck, IconCircleDot, IconClockPause, IconCopy, IconExternalLink, IconEye, IconEyeOff, IconHourglass, IconInfoCircle, IconRefresh, IconSearch, IconDownload, IconTable, IconWifiOff, IconX } from '@tabler/icons-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { IconAlertCircle, IconArrowDownLeft, IconArrowUpRight, IconArrowsExchange, IconCheck, IconChevronDown, IconChevronRight, IconCircle, IconCircleCheck, IconCircleDot, IconClockPause, IconCopy, IconExternalLink, IconEye, IconEyeOff, IconHourglass, IconInfoCircle, IconRefresh, IconSearch, IconDownload, IconTable, IconWifiOff, IconX } from '@tabler/icons-react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Sheet } from '../components/Sheet';
@@ -39,9 +39,23 @@ import { LINKS } from '../app/links';
 import { abbreviateAddress } from '../util/address';
 import { useCopied } from '../util/clipboard';
 import { coinKeyOfReceipt, type HistoryEntry } from '../util/history';
+import { ANY_TIME, inPeriod, periodChoices, periodLabel, totalsOf, type PeriodChoice } from '../util/historyPeriod';
 import { INCOMING_KEY_PREFIX } from '../wallet/mempool';
 import { arrivals, type Listed } from '../util/arrivals';
 import { dayAhead, dayKey, dayLabel, formatAbout, formatDate, formatDateTime, formatTime, timeAgo, whenInSentence } from '../util/time';
+
+// The list of months and years shows some seven of them and scrolls from there (.vault-period-menu):
+// short enough to open downward on a phone, and never taller than the room it opens into.
+const PERIOD_MENU_MAX = 340;
+const fitPeriodMenu = ({ availableHeight, elements }: { availableHeight: number; elements: { floating: HTMLElement } }) => {
+  elements.floating.style.maxHeight = `${Math.max(120, Math.min(availableHeight, PERIOD_MENU_MAX))}px`;
+};
+
+// As the list opens, the chosen period is in view and has the focus.
+const showChosenPeriod = (row: HTMLButtonElement | null) => {
+  const list = row?.closest<HTMLElement>('.vault-period-menu');
+  if (row && list) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+};
 
 /** What History's quick filters list, under its search field. */
 type Listing = 'all' | 'sent' | 'received' | 'waiting';
@@ -194,19 +208,21 @@ export function Home({ returning }: { returning: boolean }) {
   const PAGE = 50;
   const location = useLocation();
   // Come back to by its tab or by going back, History is as it was left:
-  // its search, its filter and how far it had been opened (app/historyView.ts).
+  // its search, its filters and how far it had been opened (app/historyView.ts).
   // Reached any other way ("See in History" after a send), it starts whole.
   const left = useRef(account && returning ? historyView(account.id) : undefined).current;
   const [shown, setShown] = useState(left?.shown ?? PAGE);
   // Search, offered once History is long: by who, note, state, amount or
-  // address; an amount only while amounts show. A spreadsheet of History
-  // is in the menu beside it.
+  // address; an amount only while amounts show. Under it History narrows to
+  // a kind of payment and to a month or a year. A spreadsheet of History is
+  // in the menu beside it.
   const SEARCH_FROM = 10;
   const [searching, setSearching] = useState(left?.searching ?? false);
   const [query, setQuery] = useState(left?.query ?? '');
   const [listing, setListing] = useState<Listing>((left?.listing as Listing | undefined) ?? 'all');
-  const viewNow = useRef({ shown, searching, query, listing });
-  viewNow.current = { shown, searching, query, listing };
+  const [period, setPeriod] = useState(left?.period ?? ANY_TIME);
+  const viewNow = useRef({ shown, searching, query, listing, period });
+  viewNow.current = { shown, searching, query, listing, period };
   const viewFor = useRef(account?.id ?? null);
   useEffect(
     () => () => {
@@ -221,6 +237,7 @@ export function Home({ returning }: { returning: boolean }) {
     setSearching(false);
     setQuery('');
     setListing('all');
+    setPeriod(ANY_TIME);
     setTimeout(() => searchButton.current?.focus(), 0);
   };
   const [exportOpen, setExportOpen] = useState(false);
@@ -680,11 +697,20 @@ export function Home({ returning }: { returning: boolean }) {
   };
   // The quick filters under the search field: a move to yourself is money out too, and waiting is anything a block has yet to confirm.
   const inListing = (e: HistoryEntry) => (listing === 'all' ? true : listing === 'waiting' ? e.record.status === 'pending' : listing === 'received' ? e.kind === 'received' : e.kind !== 'received');
-  const narrowed = paidTo !== null || sought !== '' || (searching && listing !== 'all');
+  // The months and years History can be narrowed to, beside the quick filters. One it no longer holds counts as none.
+  const periods = useMemo(() => periodChoices(entries.map((e) => e.record.timestampMs)), [entries]);
+  const within = searching && paidTo === null && periods.some((p) => p.key === period) ? period : ANY_TIME;
+  const narrowed = paidTo !== null || sought !== '' || (searching && listing !== 'all') || within !== ANY_TIME;
   // One address's payments take the place of the quick filters: all of them are payments received.
   const inAddress = (e: HistoryEntry) => paidToKey(e, coins) === paidTo;
-  const listedEntries = narrowed ? entries.filter((e) => (paidTo !== null ? inAddress(e) : inListing(e)) && (!sought || matches(e))) : entries.slice(0, shown);
+  const listedEntries = narrowed ? entries.filter((e) => (paidTo !== null ? inAddress(e) : inListing(e) && inPeriod(e.record.timestampMs, within)) && (!sought || matches(e))) : entries.slice(0, shown);
   const listingWord = paidTo !== null || listing === 'all' ? '' : ` ${listing}`;
+  const periodWord = within === ANY_TIME ? '' : ` in ${periodLabel(within)}`;
+  // What a period's payments add up to, beside their count: confirmed ones only, which the line says when it lists others too.
+  const sums = within !== ANY_TIME && !hidden && listedEntries.length > 1 ? totalsOf(listedEntries) : null;
+  const sumOf = (nau: bigint, as: string) => (nau > 0n ? [`${showNau(nau)} NPT ${as}`] : []);
+  const sumParts = !sums || listing === 'waiting' ? [] : listing === 'received' ? sumOf(sums.receivedNau, 'in all') : listing === 'sent' ? sumOf(sums.sentNau, 'in all') : [...sumOf(sums.receivedNau, 'received'), ...sumOf(sums.sentNau, 'sent')];
+  const periodTotal = sums && sumParts.length > 0 ? ` · ${sumParts.join(' · ')}${sums.uncounted > 0 ? ' (confirmed only)' : ''}` : '';
   // What the address received in all, beside the count; one payment's amount is on its row.
   const paidToTotal = paidTo !== null && !hidden && listedEntries.length > 1 ? ` · ${showNau(listedEntries.reduce((sum, e) => sum + e.shownNau, 0n))} NPT in all` : '';
   const withQuery = sought ? ` with “${query.trim()}”` : '';
@@ -1133,10 +1159,49 @@ export function Home({ returning }: { returning: boolean }) {
                     {name}
                   </UnstyledButton>
                 ))}
+                {/* A month or a year, once History holds more than one month. */}
+                {periods.length > 1 && (
+                  <Menu position="bottom-start" width={230} middlewares={{ flip: true, shift: true, size: { padding: 8, apply: fitPeriodMenu } }}>
+                    <Menu.Target>
+                      {/* Pressed, it takes the focus from the search field, so the focus comes back to it and not to the field (and a phone's keyboard) as the list closes. */}
+                      <UnstyledButton className="vault-filter-chip vault-filter-chip-menu" data-on={within !== ANY_TIME || undefined} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
+                        <span>{within === ANY_TIME ? 'Any time' : periodLabel(within)}</span>
+                        <IconChevronDown size={14} aria-hidden />
+                      </UnstyledButton>
+                    </Menu.Target>
+                    <Menu.Dropdown className="vault-period-menu" style={{ maxHeight: PERIOD_MENU_MAX }}>
+                      <div role="group" aria-label="Time">
+                        <Menu.RadioGroup value={within} onChange={setPeriod}>
+                          <Menu.RadioItem value={ANY_TIME} closeMenuOnClick>
+                            Any time
+                          </Menu.RadioItem>
+                          {periods.map((p, i) => {
+                            const name = p.year ? `All of ${p.key}` : periodLabel(p.key);
+                            return (
+                              <Fragment key={p.key}>
+                                {(i === 0 || p.key.slice(0, 4) !== periods[i - 1].key.slice(0, 4)) && <Menu.Divider />}
+                                <Menu.RadioItem
+                                  value={p.key}
+                                  closeMenuOnClick
+                                  ref={p.key === within ? showChosenPeriod : undefined}
+                                  data-autofocus={p.key === within || undefined}
+                                  aria-label={`${name}, ${p.count} ${p.count === 1 ? 'payment' : 'payments'}`}
+                                  rightSection={<span className="vault-menu-count vault-tabular">{p.count}</span>}
+                                >
+                                  {name}
+                                </Menu.RadioItem>
+                              </Fragment>
+                            );
+                          })}
+                        </Menu.RadioGroup>
+                      </div>
+                    </Menu.Dropdown>
+                  </Menu>
+                )}
               </div>
             )}
             <Text size="sm" c="dimmed" role="status">
-              {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${withQuery}${paidToTotal}` : ''}
+              {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${periodWord}${withQuery}${paidToTotal}${periodTotal}` : ''}
             </Text>
           </Stack>
         )}
@@ -1201,7 +1266,7 @@ export function Home({ returning }: { returning: boolean }) {
             </div>
           )
         ) : (
-          <div key={listing} className="vault-history-days">
+          <div key={`${listing} ${within}`} className="vault-history-days">
             {days.map((day) => (
               <section key={day.key} className="vault-history-day">
                 <h4 className="vault-history-day-label">{day.label}</h4>
@@ -1483,7 +1548,7 @@ export function Home({ returning }: { returning: boolean }) {
         )}
       </Sheet>
 
-      {account && <ExportHistory opened={exportOpen} onClose={() => setExportOpen(false)} account={account} entries={entries} rowOf={csvRowOf} />}
+      {account && <ExportHistory opened={exportOpen} onClose={() => setExportOpen(false)} account={account} entries={entries} rowOf={csvRowOf} periods={periods} listed={within} />}
 
       <Sheet opened={givingUp !== null} onClose={closeGiveUp} returnFocus={false} title={nothingToGiveUp ? 'Nothing to give up' : 'Give up on this send?'}>
         {givingUpNow &&
@@ -1544,18 +1609,23 @@ function ReceiptRow({ label, figure, total }: { label: string; figure: string; t
 /**
  * History as a spreadsheet (CSV): which payments, what the file holds and
  * that it is not encrypted, then the save, through the system's Save dialog
- * in the apps and as a download in a browser.
+ * in the apps and as a download in a browser. Which payments is all of
+ * History, a year or a month, and starts at the period History is narrowed
+ * to (`listed`).
  */
-function ExportHistory({ opened, onClose, account, entries, rowOf }: { opened: boolean; onClose: () => void; account: AccountRecord; entries: HistoryEntry[]; rowOf: (e: HistoryEntry) => CsvRow }) {
-  const [period, setPeriod] = useState('all');
+function ExportHistory({ opened, onClose, account, entries, rowOf, periods, listed }: { opened: boolean; onClose: () => void; account: AccountRecord; entries: HistoryEntry[]; rowOf: (e: HistoryEntry) => CsvRow; periods: PeriodChoice[]; listed: string }) {
+  const [asked, setAsked] = useState(ANY_TIME);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ done: boolean; text: string } | null>(null);
   useEffect(() => {
-    if (opened) setSaid(null);
+    if (!opened) return;
+    setSaid(null);
+    setAsked(listed);
+    // As it opens only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
-  const yearOf = (e: HistoryEntry) => String(new Date(e.record.timestampMs).getFullYear());
-  const years = [...new Set(entries.map(yearOf))];
-  const chosen = period === 'all' ? entries : entries.filter((e) => yearOf(e) === period);
+  const period = periods.some((p) => p.key === asked) ? asked : ANY_TIME;
+  const chosen = entries.filter((e) => inPeriod(e.record.timestampMs, period));
   const count = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
   const save = async () => {
     setBusy(true);
@@ -1588,13 +1658,13 @@ function ExportHistory({ opened, onClose, account, entries, rowOf }: { opened: b
     <Sheet opened={opened} onClose={onClose} title="Export History">
       <Stack>
         <Text size="sm">A spreadsheet of the payments in History, for bookkeeping or taxes: one row per payment, with its date, who, amount, fee, state and note.</Text>
-        {years.length > 1 ? (
+        {periods.length > 1 ? (
           <Select
             label="Payments"
-            data={[{ value: 'all', label: `All of History, ${count(entries.length)}` }, ...years.map((y) => ({ value: y, label: `${y}, ${count(entries.filter((e) => yearOf(e) === y).length)}` }))]}
+            data={[{ value: ANY_TIME, label: `All of History, ${count(entries.length)}` }, ...periods.map((p) => ({ value: p.key, label: `${p.year ? `All of ${p.key}` : periodLabel(p.key)}, ${count(p.count)}` }))]}
             value={period}
             allowDeselect={false}
-            onChange={(v) => v && setPeriod(v)}
+            onChange={(v) => v && setAsked(v)}
           />
         ) : (
           <Text size="sm" c="dimmed">
