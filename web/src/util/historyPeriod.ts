@@ -14,8 +14,7 @@ export function monthKey(ms: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 const yearOf = (month: string) => month.slice(0, 4);
-/** Whether a period is a whole year ("2026") and not a month. */
-export const isYear = (period: string) => period.length === 4;
+const isYear = (period: string) => period.length === 4;
 
 /** Whether a moment falls in a period: a month's key, a year ("2026"), or `ANY_TIME`. */
 export function inPeriod(ms: number, period: string): boolean {

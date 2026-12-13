@@ -90,9 +90,6 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
 - Search once History is long, by name, note, amount or address, and show
   only what was sent, received or is waiting, or only one month or year,
   with what that period received and sent.
-- Above a long History, what this month received and sent, and a bar for
-  each of the last 12 months. A chosen month is drawn by day and a chosen
-  year by month. Press a month's bar to see its payments.
 - The payments one of your addresses received, together: its count on
   Receive leads to them, and a payment's details say which address it was
   paid to.
