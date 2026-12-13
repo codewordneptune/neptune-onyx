@@ -3434,8 +3434,8 @@ html {
 }
 /* What History received and sent, above its list (components/Activity.tsx):
    a line for this month and a bar per month or per day. Received stands
-   above the middle line and sent hangs below it, on one scale. From a
-   tablet's width up the bars stand under the line. */
+   above the middle line and sent hangs below it, on one scale. The bars
+   stand under the line, as wide as the list. */
 .vault-activity {
   display: flex;
   flex-direction: column;
@@ -3582,82 +3582,16 @@ html {
 .vault-activity:has(.vault-activity-tip) .vault-activity-figures {
   visibility: hidden;
 }
-/* On a phone the bars are a strip at the end of the line, with no names
-   under it: a day's bar has --vault-room of it and a month's more. Where
-   the line's words leave it no room, it goes under them. */
-.vault-activity[data-strip] {
-  --vault-room: 4px;
-  --vault-strip: calc(var(--vault-bars) * var(--vault-room));
-  position: relative;
-  flex-flow: row wrap;
-  align-items: center;
-  gap: 0 16px;
+/* On a phone the bars are lower and a month's is slimmer, and the picked
+   bar's box is wide enough to stand in the line's place. */
+.vault-activity[data-compact] .vault-activity-cols {
+  height: 44px;
 }
-.vault-activity[data-strip][data-months] {
-  --vault-room: 11px;
+.vault-activity[data-compact][data-months] .vault-activity-col i {
+  width: 8px;
 }
-@media (max-width: 359.98px) {
-  .vault-activity[data-strip] {
-    --vault-room: 3.5px;
-  }
-  .vault-activity[data-strip][data-months] {
-    --vault-room: 9px;
-  }
-}
-.vault-activity[data-strip] .vault-activity-line {
-  flex: 1 1 0;
-  min-width: min-content;
-  justify-content: flex-start;
-  gap: 0 18px;
-}
-.vault-activity[data-strip] .vault-activity-plot {
-  position: static;
-  display: block;
-  margin-left: auto;
-}
-.vault-activity[data-strip] .vault-activity-cols {
-  grid-template-columns: repeat(var(--vault-bars), var(--vault-room));
-  height: 36px;
-}
-.vault-activity[data-strip] .vault-activity-cols .vault-activity-col i {
-  width: 56%;
-  min-width: 2px;
-  border-radius: 2px 2px 0 0;
-}
-.vault-activity[data-strip] .vault-activity-cols .vault-activity-down i {
-  border-radius: 0 0 2px 2px;
-}
-/* The filter's line. On a phone a chosen period's strip stands at its end. */
-.vault-status-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.vault-status-text {
-  flex: 1;
-  min-width: 0;
-}
-.vault-status-row > .vault-activity[data-strip] {
-  position: static;
-  display: block;
-  flex: none;
-}
-/* Beside a strip the picked bar's sums take the place of the line's own
-   words, which wait while they show: nothing else is covered. */
-.vault-activity[data-strip] .vault-activity-tip {
-  top: 50%;
-  bottom: auto;
-  max-width: calc(100% - var(--vault-strip) - 16px);
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  transform: translateY(-50%);
-}
-.vault-activity[data-strip]:has(.vault-activity-tip) .vault-activity-line,
-.vault-status-row:has(.vault-activity-tip) > .vault-status-text {
-  opacity: 0;
+.vault-activity[data-compact]:has(.vault-activity-tip) .vault-activity-line {
+  visibility: hidden;
 }
 /* Forced colours drop fills: the bars take the text's colour, sent as an outline. */
 @media (forced-colors: active) {
@@ -3672,9 +3606,6 @@ html {
   }
   .vault-activity-tip {
     border: 1px solid CanvasText;
-  }
-  .vault-activity[data-strip] .vault-activity-tip {
-    border: 0;
   }
 }
 /* An empty History as a wallet starts: a drawing in the accent, what

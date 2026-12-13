@@ -1,9 +1,8 @@
 // What History received and sent, above its list: a line for this month
 // that leads to its payments, and a bar per month (per day for a chosen
 // month) for the period in view. Received stands above the middle line and
-// sent hangs below it, on one scale (util/activity.ts). From a tablet's
-// width up the bars stand under the line. On a phone they are a strip at
-// the end of a line: this month's, or the filter's for a chosen period.
+// sent hangs below it, on one scale (util/activity.ts). The bars stand
+// under the line, as wide as the list.
 
 import { UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
@@ -39,8 +38,8 @@ function Sum({ nau, received }: { nau: bigint; received?: boolean }) {
 
 /**
  * `within` is the period History is narrowed to, of `periods`. `compact` is
- * a phone, where the bars are a strip too narrow to press one by one: they
- * say their sums and no more. `onNarrow` narrows History to a month.
+ * a phone, where the bars are lower and slimmer, a month stands under its
+ * letter and a day under its number. `onNarrow` narrows History to a month.
  */
 export function Activity({ entries, within, periods, compact, onNarrow }: { entries: HistoryEntry[]; within: string; periods: PeriodChoice[]; compact: boolean; onNarrow: (period: string) => void }) {
   // The bar under the pointer, a finger or the focus.
@@ -58,17 +57,17 @@ export function Activity({ entries, within, periods, compact, onNarrow }: { entr
     setPicked(null);
     setLast(null);
   }, [within]);
-  // Under the line, the box stays inside the plot, over its bar where there is room.
+  // The box stays inside the plot, over its bar where there is room.
   useLayoutEffect(() => {
     const tip = tipEl.current;
     const cols = colsEl.current;
-    if (!tip || !cols || picked === null || compact) return;
+    if (!tip || !cols || picked === null) return;
     const centre = ((picked + 0.5) / bars.length) * cols.clientWidth;
     tip.style.left = `${Math.max(0, Math.min(centre - tip.offsetWidth / 2, cols.clientWidth - tip.offsetWidth))}px`;
   });
 
   // A chosen period's bars under its line need the height to spare.
-  const plot = holding(bars) >= PLOT_FROM && !(chosen && !compact && low);
+  const plot = holding(bars) >= PLOT_FROM && !(chosen && low);
   // A chosen period's sums are on the filter's own line: without bars there is nothing to add.
   if (chosen && !plot) return null;
 
@@ -78,7 +77,7 @@ export function Activity({ entries, within, periods, compact, onNarrow }: { entr
   const rows = { gridTemplateRows: `${topIn}fr ${topOut}fr` };
   const share = (nau: bigint, top: number) => `${Math.min(100, (coinsOf(nau) / top) * 100)}%`;
   // A month's bar leads to its payments, unless History is narrowed to it already.
-  const leadsTo = (b: ActivityBar) => (!compact && b.month !== null && b.month !== within && holds(b) && periods.some((p) => p.key === b.month) ? b.month : null);
+  const leadsTo = (b: ActivityBar) => (b.month !== null && b.month !== within && holds(b) && periods.some((p) => p.key === b.month) ? b.month : null);
   const stops = bars.map((b, i) => (leadsTo(b) !== null ? i : -1)).filter((i) => i >= 0);
   const stop = last !== null && stops.includes(last) ? last : stops[stops.length - 1];
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -100,7 +99,7 @@ export function Activity({ entries, within, periods, compact, onNarrow }: { entr
   const drawn = byMonth ? (chosen ? `in each month of ${within}` : 'in each of the last 12 months') : `on each day of ${periodLabel(within)}`;
 
   return (
-    <section className="vault-activity" data-strip={compact || undefined} data-months={byMonth || undefined} style={{ '--vault-bars': bars.length } as CSSProperties} aria-label="Received and sent">
+    <section className="vault-activity" data-compact={compact || undefined} data-months={byMonth || undefined} style={{ '--vault-bars': bars.length } as CSSProperties} aria-label="Received and sent">
       {!chosen && (
         <div className="vault-activity-line">
           {canNarrow ? (
@@ -169,17 +168,15 @@ export function Activity({ entries, within, periods, compact, onNarrow }: { entr
               );
             })}
           </div>
-          {!compact && (
-            <div className="vault-activity-axis" aria-hidden>
-              {bars.map((b, i) =>
-                b.tick ? (
-                  <span key={b.key} data-now={(byMonth && b.month === thisMonth) || undefined} style={{ left: `${((i + 0.5) / bars.length) * 100}%` }}>
-                    {b.tick}
-                  </span>
-                ) : null,
-              )}
-            </div>
-          )}
+          <div className="vault-activity-axis" aria-hidden>
+            {bars.map((b, i) =>
+              b.tick ? (
+                <span key={b.key} data-now={(byMonth && b.month === thisMonth) || undefined} style={{ left: `${((i + 0.5) / bars.length) * 100}%` }}>
+                  {compact ? (byMonth ? b.tick.charAt(0) : b.tick.split(' ')[0]) : b.tick}
+                </span>
+              ) : null,
+            )}
+          </div>
         </div>
       )}
     </section>

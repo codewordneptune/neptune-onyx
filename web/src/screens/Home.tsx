@@ -716,8 +716,6 @@ export function Home({ returning }: { returning: boolean }) {
   const periodWord = within === ANY_TIME ? '' : ` in ${periodLabel(within)}`;
   // What the months received and sent shows once History is long enough to be searched and spans more than one month. It steps aside for a search, a quick filter, one address's payments and hidden amounts.
   const summary = loaded && !hidden && entries.length > SEARCH_FROM && periods.length > 1 && paidTo === null && sought === '' && (!searching || listing === 'all');
-  // On a phone a chosen period's bars are a strip at the end of the filter's own line.
-  const stripInLine = summary && phone && within !== ANY_TIME;
   // What a period's payments add up to, beside their count: confirmed ones only, which the line says when it lists others too.
   const sums = within !== ANY_TIME && !hidden && listedEntries.length > 1 ? totalsOf(listedEntries) : null;
   const sumOf = (nau: bigint, as: string) => (nau > 0n ? [`${showNau(nau)} NPT ${as}`] : []);
@@ -1212,15 +1210,12 @@ export function Home({ returning }: { returning: boolean }) {
                 )}
               </div>
             )}
-            <div className="vault-status-row">
-              <Text size="sm" c="dimmed" role="status" className="vault-status-text">
-                {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${periodWord}${withQuery}${paidToTotal}${periodTotal}` : ''}
-              </Text>
-              {stripInLine && <Activity entries={entries} within={within} periods={periods} compact onNarrow={narrowTo} />}
-            </div>
+            <Text size="sm" c="dimmed" role="status">
+              {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${periodWord}${withQuery}${paidToTotal}${periodTotal}` : ''}
+            </Text>
           </Stack>
         )}
-        {summary && !stripInLine && <Activity entries={entries} within={within} periods={periods} compact={phone} onNarrow={narrowTo} />}
+        {summary && <Activity entries={entries} within={within} periods={periods} compact={phone} onNarrow={narrowTo} />}
         {!loaded ? (
           <Text c="dimmed" size="sm">
             Loading…
