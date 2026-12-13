@@ -1,7 +1,7 @@
 // Main-thread proxy for the wallet worker. Implements WalletCore by posting
 // one request per call and resolving on the matching reply.
 
-import type { InputPlan, KeyKind, LedgerAnswer, LedgerOp, NextKeyIndices, ScanExpectation, ScanResult, SendPlan, SendRequest, StoredUtxo, TwinCandidate, WalletChange, WalletCore, WalletPart, MempoolScan } from '../types';
+import type { InputPlan, KeyKind, LedgerAnswer, LedgerOp, NextKeyIndices, ScanExpectation, ScanResult, SendPlan, SendRequest, StoredUtxo, TwinCandidate, WalletChange, WalletCore, WalletPart, WatchAccess, MempoolScan } from '../types';
 import type { SeedEnvelope, SeedUnlock } from '../../storage/db';
 import { WrongPasswordError } from '../../storage/envelope';
 import type { WorkerRequest, WorkerResponse } from './walletWorker';
@@ -112,6 +112,9 @@ export class WalletWorkerClient implements WalletCore {
   }
   envelopeTwin(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]) {
     return this.call<string | null>('envelopeTwin', [envelope, password, candidates]);
+  }
+  watchAccess(envelope: SeedEnvelope, password: string, network: string, kind: KeyKind, index: number) {
+    return this.call<WatchAccess>('watchAccess', [envelope, password, network, kind, index]);
   }
 
   coreVersion() {

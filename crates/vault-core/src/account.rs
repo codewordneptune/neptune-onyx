@@ -177,6 +177,20 @@ impl Account {
         self.key(kind, index).to_address().to_bech32m(network)
     }
 
+    /// What another wallet needs to watch the nth address of `kind`. A
+    /// symmetric key has no viewing key apart from itself.
+    pub fn watch_access(&mut self, kind: KeyKind, index: u64) -> Result<WatchAccess> {
+        if kind == KeyKind::Symmetric {
+            bail!("a symmetric key is a secret and has no viewing key");
+        }
+        let network = self.network;
+        let key = self.key(kind, index);
+        Ok(WatchAccess {
+            viewing_key: key.to_viewing_key_bech32m(network)?,
+            receiver_preimage: key.privacy_preimage().to_hex(),
+        })
+    }
+
     /// Kind and index of the derived key whose lock script hash matches, if any.
     pub fn key_for_lock_script_hash(&self, lock_script_hash: Digest) -> Option<(KeyKind, u64)> {
         KeyKind::ALL.into_iter().find_map(|kind| {
@@ -190,6 +204,17 @@ impl Account {
     pub fn parse_address(&self, encoded: &str) -> Result<ReceivingAddress> {
         parse_recipient(encoded, self.network)
     }
+}
+
+/// The two texts a watch-only wallet asks for. Whoever holds the viewing
+/// key (bech32m) reads every payment made to its address; with the receiver
+/// preimage (hex) they also see when those coins are spent. Neither spends.
+/// A viewing address is its own viewing key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WatchAccess {
+    pub viewing_key: String,
+    pub receiver_preimage: String,
 }
 
 /// An address a payment can be sent to. A symmetric key decodes as a
@@ -279,6 +304,48 @@ mod tests {
         assert!(account.address(KeyKind::Symmetric, 0).is_err());
         let hash = account.key(KeyKind::Symmetric, 2).lock_script_hash();
         assert_eq!(account.key_for_lock_script_hash(hash), Some((KeyKind::Symmetric, 2)));
+    }
+
+    #[test]
+    fn a_viewing_key_leads_back_to_its_address() {
+        use neptune_wallet::address::elliptic_curve_hybrid::EcHybridViewingKey;
+        use neptune_wallet::address::generation_address::GenerationViewingKey;
+
+        let network = Network::Main;
+        let mut account = Account::from_phrase(&fixed_phrase(), network).unwrap();
+        for kind in [KeyKind::Generation, KeyKind::EcHybrid, KeyKind::Viewing] {
+            let address = account.address(kind, 1).unwrap();
+            let access = account.watch_access(kind, 1).unwrap();
+            let key = &access.viewing_key;
+            let watched: ReceivingAddress = match kind {
+                KeyKind::Generation => {
+                    assert!(key.starts_with("nolgavk"), "{key}");
+                    GenerationViewingKey::from_bech32m(key, network).unwrap().to_address().into()
+                }
+                KeyKind::EcHybrid => {
+                    assert!(key.starts_with("nechvk"), "{key}");
+                    EcHybridViewingKey::from_bech32m(key, network).unwrap().to_address().into()
+                }
+                _ => {
+                    assert_eq!(key, &address);
+                    account.parse_address(key).unwrap()
+                }
+            };
+            assert_eq!(watched.to_bech32m(network).unwrap(), address);
+            // What a watch-only wallet checks before it trusts a preimage.
+            let preimage = Digest::try_from_hex(&access.receiver_preimage).unwrap();
+            assert_eq!(preimage.hash(), watched.privacy_digest());
+            assert_ne!(access, account.watch_access(kind, 2).unwrap());
+        }
+        assert!(account.watch_access(KeyKind::Symmetric, 0).is_err());
+    }
+
+    #[test]
+    fn watch_access_is_named_as_the_app_reads_it() {
+        let mut account = Account::from_phrase(&fixed_phrase(), Network::Main).unwrap();
+        let json = serde_json::to_value(account.watch_access(KeyKind::Viewing, 0).unwrap()).unwrap();
+        assert!(json["viewingKey"].as_str().unwrap().starts_with("nview"));
+        assert_eq!(json["receiverPreimage"].as_str().unwrap().len(), 80);
     }
 
     #[test]

@@ -43,6 +43,17 @@ export interface TwinCandidate {
 }
 export const KEY_KINDS: KeyKind[] = ['generation', 'ec_hybrid', 'viewing'];
 
+/**
+ * The two texts a watch-only wallet asks for about one address. Whoever
+ * holds the viewing key (bech32m) reads every payment made to the address;
+ * with the receiver preimage (hex) they also see when those coins are
+ * spent. Neither spends. A View-only address is its own viewing key.
+ */
+export interface WatchAccess {
+  viewingKey: string;
+  receiverPreimage: string;
+}
+
 /** Next unused derivation index per key kind. */
 export interface NextKeyIndices {
   generation: number;
@@ -329,6 +340,13 @@ export interface WalletCore {
    * WrongPasswordError. Optional: without it, no candidate is found.
    */
   envelopeTwin?(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]): Promise<string | null>;
+  /**
+   * The viewing key and receiver preimage of one address. The envelope is
+   * opened with `password` every time, as for showing the seed phrase, and
+   * nothing is loaded: an unlocked wallet does not hand them out. Throws
+   * WrongPasswordError. Optional: a core without it offers none.
+   */
+  watchAccess?(envelope: SeedEnvelope, password: string, network: string, kind: KeyKind, index: number): Promise<WatchAccess>;
   /**
    * Start the core now, so that it is ready when first needed. `firstRun`:
    * no wallet exists yet, and the core may still be downloading. Optional:

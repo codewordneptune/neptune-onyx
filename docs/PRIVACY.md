@@ -3,7 +3,7 @@
 What this wallet keeps, what it sends and to whom, and what is public. The
 same text is shown in the app under Settings, About, Privacy statement; the
 app's copy (`web/src/content/privacy.ts`) is the reference and this file
-mirrors it. Last changed 2026-12-12.
+mirrors it. Last changed 2026-12-13.
 
 The desktop and Android apps show the same statement with a few sentences
 changed where they differ from a browser; those are marked below.
@@ -178,6 +178,12 @@ the View-only addresses you gave out, so that no change goes to one. A
 restore from the seed phrase alone does not bring that list back (a backup
 file does): change can then go to an address you gave out that nobody has
 paid yet, and its holder sees that change.
+
+The viewing key of a Standard or Short address, if you hand it out, does
+the same for that address, and an address's receiver preimage also shows
+its holder when the coins paid to it are spent. The app shows the two only
+after your password, and they leave this device only if you give them to
+someone.
 
 A Short address, if a future quantum computer learns it, would let its
 owner see every payment made to it, though never spend them. The Receive

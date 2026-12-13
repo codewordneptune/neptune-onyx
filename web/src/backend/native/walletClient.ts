@@ -22,6 +22,7 @@ import type {
   StoredUtxo,
   TwinCandidate,
   WalletCore,
+  WatchAccess,
 } from '../types';
 import { call, fromBase64, toBase64 } from './bridge';
 
@@ -144,6 +145,10 @@ export class NativeWalletClient implements WalletCore {
 
   envelopeTwin(envelope: SeedEnvelope, password: string, candidates: TwinCandidate[]): Promise<string | null> {
     return call('wallet_envelope_twin', { envelope, password, candidates });
+  }
+
+  watchAccess(envelope: SeedEnvelope, password: string, network: string, kind: KeyKind, index: number): Promise<WatchAccess> {
+    return call('wallet_watch_access', { envelope, password, network, kind, index });
   }
 
   /**

@@ -19,6 +19,7 @@ import { MoreButton } from '../components/MoreButton';
 import { Caution, Done, ErrorLine, Info } from '../components/Notice';
 import { Spoken } from '../components/Spoken';
 import { ChoiceField } from '../components/ChoiceField';
+import { ViewingKeySheet } from '../components/ViewingKey';
 
 import { formatNau, showNau, useApp } from '../app/AppContext';
 import { errorText } from '../app/errorText';
@@ -171,6 +172,8 @@ export function Receive() {
   const [unnameError, setUnnameError] = useState<string | null>(null);
   // The three kinds side by side, opened from the foot of the type list.
   const [comparing, setComparing] = useState(false);
+  // The address whose viewing key is asked for.
+  const [watching, setWatching] = useState<{ kind: KeyKind; index: number } | null>(null);
   const moreButtons = useRef(new Map<string, HTMLButtonElement>());
   const nameButtons = useRef(new Map<string, HTMLButtonElement>());
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -712,6 +715,12 @@ export function Receive() {
           </UnstyledButton>
         </div>
       </div>
+      {/* For the address showing. Seldom wanted, so a quiet line at the list's foot. */}
+      {services.core.watchAccess && (
+        <UnstyledButton c="var(--v-accent-text)" fz="sm" className="vault-tap-link vault-tap-link-start" onClick={() => setWatching({ kind, index })} aria-label={`Viewing key of ${addressTitle(kind, index)}`}>
+          Viewing key of this address
+        </UnstyledButton>
+      )}
     </Stack>
   );
   // Copy, Share and the code always carry the address in full, and so does
@@ -997,6 +1006,14 @@ export function Receive() {
             </Stack>
           )}
         </Sheet>
+        <ViewingKeySheet
+          of={watching}
+          title={watching ? addressTitle(watching.kind, watching.index) : ''}
+          onShown={() => {
+            if (watching) giveOut(watching.kind, watching.index);
+          }}
+          onClose={() => setWatching(null)}
+        />
         <Sheet opened={comparing} onClose={() => setComparing(false)} title="Address types">
           <Stack gap="md">
             {(Object.keys(KIND_LABELS) as KeyKind[]).map((k) => (
