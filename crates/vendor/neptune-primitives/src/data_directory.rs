@@ -44,9 +44,9 @@ impl DataDirectory {
     ///
     /// The default varies by operating system, and includes the network, e.g.
     ///
-    /// - Linux:   /home/alice/.config/neptune/core/main
-    /// - Windows: C:\Users\Alice\AppData\Roaming\neptune\core\main
-    /// - macOS:   /Users/Alice/Library/Application Support/neptune/main
+    /// - Linux:   /home/alice/.local/share/neptune/main
+    /// - Windows: C:\Users\Alice\AppData\Roaming\neptune\neptune\data\main
+    /// - macOS:   /Users/Alice/Library/Application Support/org.neptune.neptune/main
     pub fn get(root_dir: Option<PathBuf>, network: Network) -> Result<Self> {
         let project_dirs = root_dir
             .map(ProjectDirs::from_path)
@@ -208,6 +208,18 @@ impl DataDirectory {
     pub fn mutator_set_database_dir_path(&self) -> PathBuf {
         self.database_dir_path()
             .join(Path::new(MUTATOR_SET_DIRECTORY_NAME))
+    }
+
+    /// Where snapshots of the mutator set database are kept while peers
+    /// download them.
+    pub fn mutator_set_snapshot_dir_path(&self) -> PathBuf {
+        self.database_dir_path().join("mutator_set_snapshot")
+    }
+
+    /// Where a mutator set received from a peer is kept until it is
+    /// validated and adopted.
+    pub fn mutator_set_import_dir_path(&self) -> PathBuf {
+        self.database_dir_path().join("mutator_set_import")
     }
 
     ///////////////////////////////////////////////////////////////////////////

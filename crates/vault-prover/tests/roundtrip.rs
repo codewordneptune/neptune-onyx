@@ -19,7 +19,7 @@ use vault_prover::ProgressEvent;
 
 #[tokio::test]
 #[ignore = "proves a full ProofCollection, takes minutes"]
-async fn one_input_proof_collection_verifies_under_delta() {
+async fn one_input_proof_collection_verifies_under_delta_and_epsilon() {
     let mut runner = TestRunner::deterministic();
     let witness = PrimitiveWitness::arbitrary_with_size_numbers(Some(1), 2, 0)
         .new_tree(&mut runner)
@@ -52,14 +52,17 @@ async fn one_input_proof_collection_verifies_under_delta() {
 
     let kernel_mast_hash = witness.kernel.mast_hash();
     let proof = TransactionProof::ProofCollection(collection);
-    assert!(
-        proof.verify(kernel_mast_hash, Network::Main, rule_set).await,
-        "the node's verifier must accept the browser prover's output"
-    );
+    for rule_set in [rule_set, ConsensusRuleSet::SoftforkEpsilon] {
+        assert!(
+            proof.verify(kernel_mast_hash, Network::Main, rule_set).await,
+            "the node's verifier must accept the browser prover's output under {rule_set:?}"
+        );
+    }
 }
 
 #[test]
-fn delta_claims_carry_version_8() {
+fn delta_and_epsilon_claims_carry_version_8() {
     assert_eq!(vault_prover::claim_version(ConsensusRuleSet::HardforkDelta), 8);
+    assert_eq!(vault_prover::claim_version(ConsensusRuleSet::SoftforkEpsilon), 8);
     assert_eq!(vault_prover::claim_version(ConsensusRuleSet::HardforkGamma), 5);
 }

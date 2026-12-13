@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.89"
 name = "triton-vm"
-version = "9.0.0"
+version = "9.1.0"
 authors = ["Triton Software AG"]
 build = "build.rs"
 autolib = false
@@ -118,7 +118,7 @@ path = "benches/verify_halt.rs"
 harness = false
 
 [dependencies.air]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-air"
 
 [dependencies.arbitrary]
@@ -129,7 +129,7 @@ features = ["derive"]
 version = "3.0"
 
 [dependencies.constraint-builder]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-constraint-builder"
 
 [dependencies.get-size2]
@@ -141,7 +141,7 @@ version = "2.10.0"
 features = ["rayon"]
 
 [dependencies.isa]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-isa"
 
 [dependencies.itertools]
@@ -179,7 +179,7 @@ features = ["derive"]
 version = "2.0"
 
 [dependencies.twenty-first]
-version = "3.0.0"
+version = "3.2.0"
 
 [dependencies.unicode-width]
 version = "0.2"
@@ -191,7 +191,7 @@ version = "1.1"
 version = "0.3"
 
 [dev-dependencies.constraint-circuit]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-constraint-circuit"
 
 [dev-dependencies.fs-err]
@@ -207,7 +207,7 @@ version = "0.1.3"
 version = "0.2"
 
 [dev-dependencies.proptest]
-version = "1.9"
+version = ">=1.9, <1.12"
 features = ["std"]
 default-features = false
 
@@ -221,15 +221,15 @@ version = "1.0"
 version = "0.4.2"
 
 [build-dependencies.air]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-air"
 
 [build-dependencies.constraint-builder]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-constraint-builder"
 
 [build-dependencies.constraint-circuit]
-version = "9.0.0"
+version = "9.1.0"
 package = "triton-constraint-circuit"
 
 [build-dependencies.prettyplease]
