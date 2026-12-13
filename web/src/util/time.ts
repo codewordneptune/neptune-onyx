@@ -30,6 +30,11 @@ export function formatMonth(ms: number): string {
   return new Date(ms).toLocaleDateString(DATE_LOCALE, { month: 'long', year: 'numeric' });
 }
 
+/** A month in short, for a chart's axis: "Oct", or with its year "Oct 2026". */
+export function formatMonthShort(ms: number, withYear = false): string {
+  return new Date(ms).toLocaleDateString(DATE_LOCALE, withYear ? { month: 'short', year: 'numeric' } : { month: 'short' });
+}
+
 /** A date and time: "22 Sept 2026, 8:55 PM". */
 export function formatDateTime(ms: number): string {
   return `${formatDate(ms)}, ${formatTime(ms)}`;
@@ -59,7 +64,8 @@ export function dayKey(ms: number): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
-const dayMonth = (ms: number) => new Date(ms).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' });
+/** A day without its year: "21 Aug". */
+export const dayMonth = (ms: number) => new Date(ms).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' });
 const weekday = (ms: number, width: 'long' | 'short') => new Date(ms).toLocaleDateString(DATE_LOCALE, { weekday: width });
 
 /**
