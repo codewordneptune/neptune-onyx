@@ -884,9 +884,9 @@ mod tests {
     fn the_peak_sees_memory_that_comes_and_goes() {
         let before = resident_bytes().expect("measured on this system");
         let memory = PeakMemory::start();
-        let big = vec![1u8; 256 << 20];
+        // Through `black_box`, or an optimised build never makes the allocation.
+        let big = std::hint::black_box(vec![1u8; 256 << 20]);
         std::thread::sleep(Duration::from_millis(120));
-        assert_eq!(big[big.len() - 1], 1);
         drop(big);
         std::thread::sleep(Duration::from_millis(60));
         let peak = memory.finish();
