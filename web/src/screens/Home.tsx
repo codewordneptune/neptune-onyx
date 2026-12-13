@@ -18,6 +18,7 @@ import { readReceivedNotes, receivedCoinOf, writeReceivedNote, type ReceivedNote
 import { readSentNotes, sentCoinOf, sentNoteOf, writeSentNote, type SentNotes } from '../app/sentNotes';
 import { usePendingSends } from '../app/pending';
 import { fixedNau, useCountUp } from '../app/countUp';
+import { Activity } from '../components/Activity';
 import { Amount, Figure, speakNau } from '../components/Amount';
 import { Avatar } from '../components/Avatar';
 import { Spoken, spokenText } from '../components/Spoken';
@@ -233,12 +234,19 @@ export function Home({ returning }: { returning: boolean }) {
   );
   const searchRef = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
+  const periodChip = useRef<HTMLButtonElement>(null);
   const closeSearch = () => {
     setSearching(false);
     setQuery('');
     setListing('all');
     setPeriod(ANY_TIME);
     setTimeout(() => searchButton.current?.focus(), 0);
+  };
+  // Narrowed from the summary above the list: the search opens on that month, and the focus goes to the chip that names it.
+  const narrowTo = (month: string) => {
+    setSearching(true);
+    setPeriod(month);
+    setTimeout(() => periodChip.current?.focus({ preventScroll: true }), 0);
   };
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -706,6 +714,10 @@ export function Home({ returning }: { returning: boolean }) {
   const listedEntries = narrowed ? entries.filter((e) => (paidTo !== null ? inAddress(e) : inListing(e) && inPeriod(e.record.timestampMs, within)) && (!sought || matches(e))) : entries.slice(0, shown);
   const listingWord = paidTo !== null || listing === 'all' ? '' : ` ${listing}`;
   const periodWord = within === ANY_TIME ? '' : ` in ${periodLabel(within)}`;
+  // What the months received and sent shows once History is long enough to be searched and spans more than one month. It steps aside for a search, a quick filter, one address's payments and hidden amounts.
+  const summary = loaded && !hidden && entries.length > SEARCH_FROM && periods.length > 1 && paidTo === null && sought === '' && (!searching || listing === 'all');
+  // On a phone a chosen period's bars are a strip at the end of the filter's own line.
+  const stripInLine = summary && phone && within !== ANY_TIME;
   // What a period's payments add up to, beside their count: confirmed ones only, which the line says when it lists others too.
   const sums = within !== ANY_TIME && !hidden && listedEntries.length > 1 ? totalsOf(listedEntries) : null;
   const sumOf = (nau: bigint, as: string) => (nau > 0n ? [`${showNau(nau)} NPT ${as}`] : []);
@@ -1164,7 +1176,7 @@ export function Home({ returning }: { returning: boolean }) {
                   <Menu position="bottom-start" width={230} middlewares={{ flip: true, shift: true, size: { padding: 8, apply: fitPeriodMenu } }}>
                     <Menu.Target>
                       {/* Pressed, it takes the focus from the search field, so the focus comes back to it and not to the field (and a phone's keyboard) as the list closes. */}
-                      <UnstyledButton className="vault-filter-chip vault-filter-chip-menu" data-on={within !== ANY_TIME || undefined} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
+                      <UnstyledButton ref={periodChip} className="vault-filter-chip vault-filter-chip-menu" data-on={within !== ANY_TIME || undefined} onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}>
                         <span>{within === ANY_TIME ? 'Any time' : periodLabel(within)}</span>
                         <IconChevronDown size={14} aria-hidden />
                       </UnstyledButton>
@@ -1200,11 +1212,15 @@ export function Home({ returning }: { returning: boolean }) {
                 )}
               </div>
             )}
-            <Text size="sm" c="dimmed" role="status">
-              {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${periodWord}${withQuery}${paidToTotal}${periodTotal}` : ''}
-            </Text>
+            <div className="vault-status-row">
+              <Text size="sm" c="dimmed" role="status" className="vault-status-text">
+                {narrowed ? `${listedEntries.length === 0 ? 'No' : listedEntries.length} ${listedEntries.length === 1 ? 'payment' : 'payments'}${listingWord}${periodWord}${withQuery}${paidToTotal}${periodTotal}` : ''}
+              </Text>
+              {stripInLine && <Activity entries={entries} within={within} periods={periods} compact onNarrow={narrowTo} />}
+            </div>
           </Stack>
         )}
+        {summary && !stripInLine && <Activity entries={entries} within={within} periods={periods} compact={phone} onNarrow={narrowTo} />}
         {!loaded ? (
           <Text c="dimmed" size="sm">
             Loading…
