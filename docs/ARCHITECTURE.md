@@ -93,7 +93,8 @@ speaks crosses as JSON text; witnesses, kernels and proofs cross as bytes.
   `mock_proof_collection`, `assemble_submission`.
 - `Account`, made with `new Account(words, network)` (`from_phrase` in
   Rust), holds the seed and a cache of derived keys. No method returns the
-  phrase. Methods: `address(kind, index)`, `scan_blocks`,
+  phrase. Methods: `address(kind, index)`, `watch_access(kind, index)` (an
+  address's viewing key and receiver preimage), `scan_blocks`,
   `scan_mempool_kernel`, `announcement_flags`, `absolute_index_sets`,
   `plan_inputs`, `build_send` (a `SendPlan` with `witness()`, `kernel()` and
   `summary()`).
@@ -364,6 +365,10 @@ Where secrets go:
 
 - Unlocking, password checks and showing the seed phrase open the envelope
   in the wallet worker or the shell, which loads the account there.
+- An address's viewing key and receiver preimage are made there too, from
+  the envelope and the password each time, in an account opened for that
+  one answer. The unlocked account is never asked, so being unlocked is not
+  enough to get them.
 - The content key does reach the page. Envelopes are sealed and re-wrapped
   in TypeScript on the page, on every platform, so the content key is there
   while a wallet is made, a passkey is set up or confirms a send, the

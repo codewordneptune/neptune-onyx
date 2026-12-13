@@ -28,6 +28,7 @@ use neptune_consensus::consensus_rule_set::ConsensusRuleSet;
 use neptune_primitives::network::Network;
 use serde::Serialize;
 use serde_json::Value;
+pub use vault_core::account::WatchAccess;
 use vault_core::{account, amount, chain, kdf, scan, send};
 
 // ---------------------------------------------------------------------------
@@ -90,6 +91,14 @@ fn parse_network(network: &str) -> Result<Network> {
     network
         .parse()
         .map_err(|_| BridgeError::plain(format!("unknown network: {network}")))
+}
+
+/// `Vault::watch_access`, once the phrase is at hand.
+fn watch_access_of(phrase: &[String], network: &str, kind: &str, index: u64) -> Result<WatchAccess> {
+    let network = parse_network(network)?;
+    let kind = account::KeyKind::parse(kind)?;
+    let mut account = account::Account::from_phrase(phrase, network)?;
+    account.watch_access(kind, index).map_err(Into::into)
 }
 
 fn from_value<T: serde::de::DeserializeOwned>(what: &str, value: Value) -> Result<T> {
@@ -343,6 +352,22 @@ impl Vault {
     ) -> Result<Option<String>> {
         let phrase = zeroize::Zeroizing::new(envelope::open_seed(env, password)?);
         Ok(candidates.iter().find(|c| envelope::seed_unlock_matches(&c.seed_unlock, &phrase)).map(|c| c.id.clone()))
+    }
+
+    /// The viewing key and receiver preimage of one address, for watching it
+    /// from another wallet. Opened from the envelope with the password every
+    /// time, as the phrase is for showing: an unlocked wallet does not hand
+    /// them out.
+    pub fn watch_access(
+        &self,
+        env: &envelope::SeedEnvelope,
+        password: &str,
+        network: &str,
+        kind: &str,
+        index: u64,
+    ) -> Result<WatchAccess> {
+        let phrase = zeroize::Zeroizing::new(envelope::open_seed(env, password)?);
+        watch_access_of(&phrase, network, kind, index)
     }
 
     /// Drop the account, and the seed with it, and close its data.
@@ -862,6 +887,24 @@ mod tests {
         let first = vault.address("generation", 0).unwrap();
         vault.unlock(&generate_phrase(), "main").unwrap();
         assert_ne!(first, vault.address("generation", 0).unwrap());
+    }
+
+    /// The keys come from the phrase alone, and are the unlocked wallet's.
+    #[test]
+    fn watch_access_is_that_of_the_phrase() {
+        let phrase = generate_phrase();
+        let vault = Vault::new();
+        vault.unlock(&phrase, "main").unwrap();
+
+        let viewing = watch_access_of(&phrase, "main", "viewing", 0).unwrap();
+        assert_eq!(viewing.viewing_key, vault.address("viewing", 0).unwrap());
+        let standard = watch_access_of(&phrase, "main", "generation", 0).unwrap();
+        assert!(standard.viewing_key.starts_with("nolgavk"));
+        assert_ne!(standard.receiver_preimage, viewing.receiver_preimage);
+
+        assert_ne!(watch_access_of(&generate_phrase(), "main", "viewing", 0).unwrap(), viewing);
+        assert!(watch_access_of(&phrase, "main", "symmetric", 0).is_err());
+        assert!(watch_access_of(&phrase, "narnia", "viewing", 0).is_err());
     }
 
     #[test]

@@ -15,7 +15,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::Manager;
 use tauri::State;
 use vault_bridge::envelope::{SealedBox, SeedEnvelope, SeedUnlock, TwinCandidate};
-use vault_bridge::{BridgeError, Prover, ProveEvent, ProveOutcome, SendPlan, Vault};
+use vault_bridge::{BridgeError, Prover, ProveEvent, ProveOutcome, SendPlan, Vault, WatchAccess};
 
 /// What the app holds for as long as it is running: one wallet, one prover.
 struct App {
@@ -135,6 +135,18 @@ fn wallet_envelope_twin(
     candidates: Vec<TwinCandidate>,
 ) -> Result<Option<String>> {
     app.vault.envelope_twin(&envelope, &password, &candidates)
+}
+
+#[tauri::command]
+fn wallet_watch_access(
+    app: State<'_, App>,
+    envelope: SeedEnvelope,
+    password: String,
+    network: String,
+    kind: String,
+    index: u64,
+) -> Result<WatchAccess> {
+    app.vault.watch_access(&envelope, &password, &network, &kind, index)
 }
 
 #[tauri::command]
@@ -570,6 +582,7 @@ pub fn run() {
             wallet_unlock_envelope_with_secret,
             wallet_open_envelope,
             wallet_envelope_twin,
+            wallet_watch_access,
             wallet_lock,
             wallet_is_unlocked,
             wallet_address,

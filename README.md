@@ -56,6 +56,8 @@ A self-custodial wallet for [Neptune Cash](https://neptune.cash).
   code. Make a new address for each payer and name it after them.
 - Payment requests, as NIP-002 links or QR codes, with an amount, your name
   and a note.
+- An address's viewing key and receiver preimage, to watch that address
+  from another wallet. Shown under the address list, after the password.
 - Incoming payments show as pending until they are in a block.
 
 **Sending**

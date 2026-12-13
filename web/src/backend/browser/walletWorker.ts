@@ -140,6 +140,17 @@ async function handle(op: string, args: unknown[]): Promise<{ result: unknown; t
       }
       return { result: null };
     }
+    case 'watchAccess': {
+      // From the envelope and the password, in an account made for the asking: the unlocked one is never asked.
+      const [envelope, password, network, kind, index] = args as [SeedEnvelope, string, string, string, number];
+      const derive: DeriveKey = (pw, salt, mKib, tCost, pCost) => m.derive_key(pw, salt, mKib, tCost, pCost);
+      const opened = new m.Account(await openSeed(envelope, password, derive), network);
+      try {
+        return { result: JSON.parse(opened.watch_access(kind, BigInt(index))) };
+      } finally {
+        opened.free();
+      }
+    }
     case 'storeOpen':
       return { result: await engine(m).open(args[0] as string) };
     case 'storeMigrate': {

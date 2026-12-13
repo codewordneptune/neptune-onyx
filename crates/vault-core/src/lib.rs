@@ -148,6 +148,16 @@ mod wasm {
             self.0.address(kind, index).map_err(js_err)
         }
 
+        /// The viewing key and receiver preimage of the nth address of
+        /// `kind`, a `WatchAccess` as JSON. The worker asks it only of an
+        /// account it has just opened with the password, never of the
+        /// unlocked one.
+        pub fn watch_access(&mut self, kind: &str, index: u64) -> Result<String, JsError> {
+            let kind = account::KeyKind::parse(kind).map_err(js_err)?;
+            let access = self.0.watch_access(kind, index).map_err(js_err)?;
+            serde_json::to_string(&access).map_err(|e| JsError::new(&e.to_string()))
+        }
+
         /// Scan a batch of blocks. `blocks_response` is the node's raw
         /// JSON-RPC response text for `wallet_getBlocks` (kept as text so
         /// u64 and u128 values are not rounded by JavaScript), `unspent_json`

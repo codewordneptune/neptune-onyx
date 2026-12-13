@@ -82,6 +82,11 @@ class FakeWorkerCore extends FakeCore {
     const phrase = await openSeed(envelope, password, (pw, salt) => this.deriveKey(pw, salt));
     return wantPhrase ? phrase : null;
   }
+  /** Stands in for the keys: says which phrase, network and address it was asked about. */
+  async watchAccess(envelope: SeedEnvelope, password: string, network: string, kind: string, index: number) {
+    const phrase = await openSeed(envelope, password, (pw, salt) => this.deriveKey(pw, salt));
+    return { viewingKey: `key:${phrase[0]}:${network}:${kind}:${index}`, receiverPreimage: `preimage:${kind}:${index}` };
+  }
   terminate() {
     this.terminated += 1;
     this.unlocked = null;
@@ -448,6 +453,22 @@ describe('account service', () => {
     expect(service.currentAccountId).toBe(made.id);
     await expect(service.revealPhrase(made.id, 'wrong-pw')).rejects.toBeInstanceOf(WrongPasswordError);
     expect(await service.revealPhrase(made.id, 'right-pw')).toEqual(words);
+  });
+
+  it('gives an address its viewing key only to the password, unlocked or not', async () => {
+    db = await openVaultDb();
+    const core = new FakeWorkerCore();
+    const service = new AccountService(db, core as unknown as WalletCore, 5 * 60 * 1000);
+    const words = await service.generatePhrase();
+    const made = await service.createAccount(words, 'right-pw', 'regtest', 1);
+    await expect(service.watchAccess(made.id, 'wrong-pw', 'generation', 2)).rejects.toBeInstanceOf(WrongPasswordError);
+    const asked = { viewingKey: `key:${words[0]}:regtest:generation:2`, receiverPreimage: 'preimage:generation:2' };
+    expect(await service.watchAccess(made.id, 'right-pw', 'generation', 2)).toEqual(asked);
+    await service.lock();
+    expect(await service.watchAccess(made.id, 'right-pw', 'generation', 2)).toEqual(asked);
+    // A core that cannot make them says so; the page never works them out itself.
+    const bare = new AccountService(db, new FakeCore() as unknown as WalletCore, 5 * 60 * 1000);
+    await expect(bare.watchAccess(made.id, 'right-pw', 'generation', 2)).rejects.toThrow(/not available/);
   });
 
   it('lock ends the worker, and an unlock opens the envelope inside it', async () => {

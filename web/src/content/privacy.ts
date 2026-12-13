@@ -11,7 +11,7 @@ export interface PrivacySection {
   paragraphs: string[];
 }
 
-export const PRIVACY_UPDATED = '2026-12-12';
+export const PRIVACY_UPDATED = '2026-12-13';
 
 /** The statement in a few lines, before its sections. */
 export const PRIVACY_SUMMARY =
@@ -63,6 +63,7 @@ export const PRIVACY: PrivacySection[] = [
       'Some sends must also make public the coins that pay for them: a rule of the network for coins received up to block 40,300 on Mainnet. Such a send shows how much each of those coins holds, which of your addresses received it and where in the chain it came from, so anyone can link the payment to the ones that funded it. The recipient and the amount you send stay private. The Send screen says so and asks before such a send goes out.',
       "The change from each of your sends goes to a new key each time, one the app does not give out as an address, and is announced the same way. So the change does not link your sends to each other, or to payments made to your addresses. In the rare case that no such key is free, two sends share one, or the change goes to your Standard main address instead. Earlier versions of the app sent all change there, so sends made with them stay linked to each other and to payments made to that address. Each transaction's fee and time are public too.",
       'A View-only address, if you hand one out, lets its holder see every payment it receives. The Receive screen says so beside it. The app keeps a list of the View-only addresses you gave out, so that no change goes to one. A restore from the seed phrase alone does not bring that list back (a backup file does): change can then go to an address you gave out that nobody has paid yet, and its holder sees that change.',
+      "The viewing key of a Standard or Short address, if you hand it out, does the same for that address, and an address's receiver preimage also shows its holder when the coins paid to it are spent. The app shows the two only after your password, and they leave this device only if you give them to someone.",
       'A Short address, if a future quantum computer learns it, would let its owner see every payment made to it, though never spend them. The Receive screen says so too.',
     ],
   },

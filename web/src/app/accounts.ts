@@ -18,7 +18,7 @@ import { EngineParts } from './engineParts';
 import type { PasskeyProvider } from './passkey';
 import { addressKindLabel } from '../util/address';
 import { distinctNames } from './contacts';
-import type { WalletCore } from '../backend/types';
+import type { KeyKind, WalletCore, WatchAccess } from '../backend/types';
 import type { LastSend, SendStarted } from './send';
 import { givenFromFile, labelsFromFile, readGiven, readLabels, type AddressLabels } from './addressLabels';
 import { keepSendDetails, readSendDetails, sendDetailsForFile, sendDetailsFromFile } from './sendDetails';
@@ -552,6 +552,18 @@ export class AccountService {
     if (!record) throw new Error('account not found');
     if (this.core.openEnvelope) return (await this.core.openEnvelope(record.envelope, password, true)) ?? [];
     return openSeed(record.envelope, password, this.derive);
+  }
+
+  /**
+   * What another wallet needs to watch one of this wallet's addresses: its
+   * viewing key and receiver preimage. Opened with the password every
+   * time, as the seed phrase is. Throws WrongPasswordError.
+   */
+  async watchAccess(accountId: string, password: string, kind: KeyKind, index: number): Promise<WatchAccess> {
+    const record = await this.db.get('accounts', accountId);
+    if (!record) throw new Error('account not found');
+    if (!this.core.watchAccess) throw new Error('Viewing keys are not available here');
+    return this.core.watchAccess(record.envelope, password, record.network, kind, index);
   }
 
   /**
