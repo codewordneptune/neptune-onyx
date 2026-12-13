@@ -236,7 +236,17 @@ const POW_NUM_LIMBS: usize = 6;
 /// two forks of different height, a node will choose the one with the greater
 /// amount of proof-of-work.
 #[derive(
-    Copy, Clone, Debug, Serialize, Deserialize, PartialEq, Eq, BFieldCodec, TasmObject, GetSize,
+    Copy,
+    Clone,
+    Debug,
+    Serialize,
+    Deserialize,
+    PartialEq,
+    Eq,
+    BFieldCodec,
+    TasmObject,
+    GetSize,
+    Default,
 )]
 #[cfg_attr(any(test, feature = "arbitrary-impls"), derive(Arbitrary))]
 pub struct ProofOfWork([u32; POW_NUM_LIMBS]);
@@ -309,7 +319,7 @@ impl TryFrom<BigUint> for ProofOfWork {
 
     fn try_from(big: BigUint) -> Result<Self, Self::Error> {
         ensure!(
-            !big.iter_u32_digits().count() > Self::NUM_LIMBS,
+            big.iter_u32_digits().count() <= Self::NUM_LIMBS,
             "exceeds maximum ProofOfWork value"
         );
 
@@ -458,9 +468,9 @@ pub fn difficulty_control(
     let delta_t = new_timestamp - old_timestamp;
 
     // distance to target
-    let absolute_error = (delta_t.0.value() as i64) - (target_block_interval.0.value() as i64);
-    let relative_error =
-        i128::from(absolute_error) * ((1 << 32) / i128::from(target_block_interval.0.value()));
+    let absolute_error =
+        i128::from(delta_t.0.value()) - i128::from(target_block_interval.0.value());
+    let relative_error = absolute_error * ((1 << 32) / i128::from(target_block_interval.0.value()));
     let clamped_error = relative_error.clamp(-1 << 32, 4 << 32);
 
     // Errors smaller than -1 cannot occur because delta_t >= MINIMUM_BLOCK_TIME > 0.
@@ -547,6 +557,16 @@ mod tests {
 
     use super::*;
     use crate::network::Network;
+
+    #[test]
+    fn proof_of_work_from_big_uint_refuses_more_than_its_limbs() {
+        let maximum = BigUint::from(ProofOfWork::MAXIMUM);
+        assert_eq!(
+            ProofOfWork::MAXIMUM,
+            ProofOfWork::try_from(maximum.clone()).unwrap()
+        );
+        assert!(ProofOfWork::try_from(maximum + BigUint::one()).is_err());
+    }
 
     impl Difficulty {
         /// Convert a u64 into a difficulty.

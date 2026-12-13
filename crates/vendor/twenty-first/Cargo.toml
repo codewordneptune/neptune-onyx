@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.89.0"
 name = "twenty-first"
-version = "3.0.1"
+version = "3.2.0"
 authors = ["Triton Software AG"]
 build = false
 autolib = false
@@ -75,6 +75,12 @@ harness = false
 [[bench]]
 name = "formal_power_series_inverse"
 path = "benches/formal_power_series_inverse.rs"
+harness = false
+
+[[bench]]
+name = "hash_rows_parallel"
+path = "benches/hash_rows_parallel.rs"
+bench = false
 harness = false
 
 [[bench]]

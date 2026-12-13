@@ -65,8 +65,8 @@ Rust crates (root `Cargo.toml` workspace):
   keeps logs as files (`src/wallet_store.rs`); knows nothing about Tauri.
 - `crates/vault-fixtures`: writes deterministic `PrimitiveWitness` fixtures
   for the prover benchmark (`web/prover-bench`).
-- `crates/vendor`: neptune-consensus 0.19.0, neptune-primitives 0.19.0,
-  twenty-first 3.0.1, triton-vm 9.0.0 and bfieldcodec_derive 0.7.2, with
+- `crates/vendor`: neptune-consensus 0.21.0, neptune-primitives 0.21.0,
+  twenty-first 3.2.0, triton-vm 9.1.0 and bfieldcodec_derive 0.7.2, with
   small changes, applied through `[patch.crates-io]` ([crates/vendor/VENDOR.md](../crates/vendor/VENDOR.md)).
 
 The native shell (`shells/tauri/src/lib.rs`) has no wallet logic of its

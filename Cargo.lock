@@ -112,7 +112,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -123,7 +123,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -786,7 +786,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1346,7 +1346,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.3",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1597,7 +1597,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1740,28 +1740,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "futures"
-version = "0.3.34"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
-dependencies = [
- "futures-channel",
- "futures-core",
- "futures-executor",
- "futures-io",
- "futures-sink",
- "futures-task",
- "futures-util",
-]
-
-[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
- "futures-sink",
 ]
 
 [[package]]
@@ -1829,7 +1813,6 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
- "futures-channel",
  "futures-core",
  "futures-io",
  "futures-macro",
@@ -3049,7 +3032,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.20",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3141,7 +3124,7 @@ dependencies = [
 
 [[package]]
 name = "neptune-consensus"
-version = "0.19.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -3150,7 +3133,6 @@ dependencies = [
  "clap",
  "clienter",
  "field_count",
- "futures",
  "get-size2",
  "itertools",
  "neptune-job-queue",
@@ -3178,9 +3160,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-job-queue"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "241a41d6759f587d904c189be45085cc97ba4b16cc03cfeedcb518da2105258c"
+checksum = "8813170a8228acdbf411bffb3d244be9e54deada89fb3f548a6f7c5d033fea82"
 dependencies = [
  "async-trait",
  "rand 0.10.3",
@@ -3192,9 +3174,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-mutator-set"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01e8bfef8b45e0c80e191f9e2c035e08ca0c08c7206317b4e3f083c8e316084d"
+checksum = "193d169717b6c4bc0995d2881129a63e04bb09acf01cd8f3bc3240650ba658bc"
 dependencies = [
  "arbitrary",
  "get-size2",
@@ -3211,7 +3193,7 @@ dependencies = [
 
 [[package]]
 name = "neptune-primitives"
-version = "0.19.0"
+version = "0.21.0"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -3234,9 +3216,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-rpc-api"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b63528f8164df463c6f641ea06323b3fb148832532b3885ba9630db37204ba5"
+checksum = "91e86d94c49a4df03350fa7d2c8796517c7ec3b5a3d0cdcd61e3f75025b949e4"
 dependencies = [
  "async-trait",
  "hex",
@@ -3258,9 +3240,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-rpc-macros"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00e06bc81a21a8920986863dcc0b741acbb32dd0b583ae07be19a87ee1f8514b"
+checksum = "3674cea7241465559350c866fc3ea759d91e912eda92d57df8fc173249d68c78"
 dependencies = [
  "convert_case",
  "quote",
@@ -3269,9 +3251,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-wallet"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38b0d8ec7e4c0e4a2d89f5ac0cace28b54b1bc51e2680d36c3e296cae5d66ab6"
+checksum = "d1e62bf63c88974372b73d49e4464406bcf7e3ebea4fc046f210667e5a28bfeb"
 dependencies = [
  "aead",
  "aes-gcm",
@@ -4449,7 +4431,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4927,7 +4909,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5199,9 +5181,9 @@ checksum = "61c41af27dd6d1e27b1b16b489db798443478cef1f06a660c96db617ba5de3b1"
 
 [[package]]
 name = "tasm-lib"
-version = "9.0.0"
+version = "9.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa2d007356c2d5fc995baa3f3c46179086cc68b9f3dc4c5ab19b6542148a54bb"
+checksum = "dbf010450316bdfd3000682fd0af1880a5df7bf737ce540b1e9aab45a9fd230d"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -5222,9 +5204,9 @@ dependencies = [
 
 [[package]]
 name = "tasm-object-derive"
-version = "9.0.0"
+version = "9.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1da4dd24977ea1f412c65676175a43f2f8301202351fcc44f2e865c552a4b6f"
+checksum = "78ebd10dc7a90e913ecd540d4b6ae4866b98e97a7eaf4f9482ff487c932ca9c9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5572,7 +5554,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5982,14 +5964,14 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.20",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "triton-air"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78c5d94b0749a48dff6a8288e736fb2ed8cab0bceaea370b467c4b6dcbf87670"
+checksum = "5856cea7973b751756a9ccfa4daac02fe922da60324e3aa3e03a2f1483b36e0e"
 dependencies = [
  "arbitrary",
  "itertools",
@@ -6001,9 +5983,9 @@ dependencies = [
 
 [[package]]
 name = "triton-constraint-builder"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "106df42e9928393dbe5ab77caaa213024c078559a6de1bd26497c3449aea5a4d"
+checksum = "9ddcd26177e9fd5eb4d6c833d2e283add980150eb389328a4f2b08e8b35af136"
 dependencies = [
  "itertools",
  "prettyplease",
@@ -6019,9 +6001,9 @@ dependencies = [
 
 [[package]]
 name = "triton-constraint-circuit"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4e20f03b5f3eff322b459c5d7f404f1e07d2cb99238af5a3a5bc4fcb6e89940"
+checksum = "9650950c2283835fe9d2e09da8ead2a9d779b1f45deab5b47f3808f68957d1dc"
 dependencies = [
  "arbitrary",
  "itertools",
@@ -6034,9 +6016,9 @@ dependencies = [
 
 [[package]]
 name = "triton-isa"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee6f49f05be9bf8ab5b10cdef4cef676db57e930f72866db0757a4445f6e29d5"
+checksum = "684d53a1e57765f81a6c7f4295e371eb7c1b1c3d2430b9458401f37d0ea78984"
 dependencies = [
  "arbitrary",
  "get-size2",
@@ -6053,7 +6035,7 @@ dependencies = [
 
 [[package]]
 name = "triton-vm"
-version = "9.0.0"
+version = "9.1.0"
 dependencies = [
  "arbitrary",
  "colored",
@@ -6090,7 +6072,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "twenty-first"
-version = "3.0.1"
+version = "3.2.0"
 dependencies = [
  "arbitrary",
  "bfieldcodec_derive",
@@ -6135,7 +6117,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6693,7 +6675,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
