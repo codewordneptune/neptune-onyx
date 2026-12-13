@@ -75,7 +75,7 @@ Five jobs build. None holds a secret, and each can only read the
 repository. The first four run side by side:
 
 1. **tests** runs the wallet core's and the QR reader's Rust tests
-   (`cargo test -p vault-core -p vault-qr`);
+   (`cargo test --release -p vault-core -p vault-qr`);
 2. **wasm-core**, **wasm-prover** and **wasm-qr** each install wasm-pack 0.13.1 and the
    wasm-bindgen in `Cargo.lock` from crates.io, and Binaryen's wasm-opt
    (version 117), checked against a SHA-256
@@ -105,7 +105,7 @@ on another branch builds and tests that branch, and deploys nothing.
 To deploy from this PC instead, in an emergency only: it skips the
 approval and publishes no hash list, so the site serves files no run has
 listed until the next deploy from `main`. From a clean checkout of a
-pushed commit, after `cargo test -p vault-core -p vault-qr` at the root, in Git Bash.
+pushed commit, after `cargo test --release -p vault-core -p vault-qr` at the root, in Git Bash.
 Paste the token from the Azure portal (Overview, "Manage deployment
 token") when `read` asks for it, which keeps it out of the shell's
 history:

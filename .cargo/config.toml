@@ -24,3 +24,10 @@ rustflags = [
 [unstable]
 trim-paths = true
 build-std = ["panic_abort", "std"]
+
+# The compiler's own stack. `triton_asm!` nests once per instruction, and the
+# largest blocks in neptune-consensus (close to 900 instructions) need more
+# than the 8 MiB the compiler takes by default on Linux. Cargo also passes
+# this to the tests and programs it runs.
+[env]
+RUST_MIN_STACK = "16777216"

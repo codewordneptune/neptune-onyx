@@ -50,8 +50,10 @@ jobs:
       - name: Rust toolchain
         run: rustup show
 
+      # In release mode: a debug build of Triton VM 9.1 takes longer than
+      # this job may run.
       - name: Rust tests
-        run: cargo test --locked -p vault-core -p vault-qr
+        run: cargo test --release --locked -p vault-core -p vault-qr
 
   # The three wasm packages, each on a runner of its own: they share no
   # compiled code, since the wallet core and the prover build Triton VM
