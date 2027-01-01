@@ -772,7 +772,9 @@ fonts from `'self'` only (the app ships Inter and Geist Mono, in
 `web/src/assets/fonts`), `frame-ancestors 'none'`, `form-action 'none'`;
 `X-Frame-Options: DENY`; `nosniff`; `Referrer-Policy: no-referrer`; and a
 `Permissions-Policy` granting only camera, clipboard write, screen wake
-lock, web share and passkeys.
+lock, web share and passkeys. The same file sends
+`X-Robots-Tag: noindex, nofollow`, which keeps the dev site out of search
+engines ([HOSTING.md](HOSTING.md)).
 
 Native shell (`shells/tauri/src/lib.rs`). Beyond the wallet it does little:
 

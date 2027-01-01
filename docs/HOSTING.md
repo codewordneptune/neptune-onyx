@@ -30,12 +30,20 @@ The rest are the site's security policy and belong on any host too:
   microphone, location, payments, USB, serial, HID, Bluetooth, screen
   capture and clipboard reads
 
+One more belongs to this site only: `X-Robots-Tag: noindex, nofollow`
+keeps the dev deployment out of search engines. Leave it out on a site
+that should be found. A crawler has to load the page to see it, so the
+site has no `robots.txt`, and none that blocks crawlers may be added:
+`/robots.txt` answers 404, which crawlers read as "everything may be
+loaded". Azure adds these headers to the files it serves, not to its own
+404 pages or the redirect from `http:`, which are not indexed anyway.
+
 Azure Static Web Apps sets all of them through `globalHeaders` in
 `web/public/staticwebapp.config.json`, which Vite copies into `dist`. The
 same file maps `.wasm` and `.webmanifest` to their MIME types and routes
 unknown paths to `index.html` for the router (except assets, wasm, icons,
-screenshots and top-level `.js`, `.json` and `.webmanifest` files). `vite preview`
-serves the same headers.
+screenshots, `/robots.txt` and top-level `.js`, `.json` and
+`.webmanifest` files). `vite preview` serves the same headers.
 
 ## One-time setup
 
