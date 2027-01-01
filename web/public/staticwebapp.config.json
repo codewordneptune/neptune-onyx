@@ -8,7 +8,8 @@
       "/screenshots/*",
       "/*.js",
       "/*.webmanifest",
-      "/*.json"
+      "/*.json",
+      "/robots.txt"
     ]
   },
   "globalHeaders": {
@@ -19,6 +20,7 @@
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
     "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), display-capture=(), clipboard-read=(), clipboard-write=(self), screen-wake-lock=(self), web-share=(self), publickey-credentials-get=(self), publickey-credentials-create=(self)"
   },
   "mimeTypes": {
